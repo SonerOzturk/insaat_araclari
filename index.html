@@ -58,8 +58,12 @@ canvas{display:block;width:100%;height:100%}
 #play{min-width:clamp(145px,35vw,250px);min-height:76px;box-shadow:0 7px 0 #b77916,0 14px 23px #6b4c302b}
 @keyframes float-vehicle{from{transform:translateY(-10px)}to{transform:translateY(10px)}}
 @media(prefers-reduced-motion:reduce){.start-vehicle{animation:none}}
+#deliveryGoal{position:absolute;left:12px;top:calc(104px + env(safe-area-inset-top));padding:8px 11px;border:2px solid #fff;border-radius:14px;background:#fff8df;color:#233746;font-weight:800;pointer-events:none;font-size:clamp(13px,3.5vw,18px);box-shadow:0 3px 0 #75552155}
+#deliveryGoal.celebrate{background:#ffe16b;animation:delivery-pop .45s ease-out}
+@keyframes delivery-pop{30%{transform:scale(1.13)}}
+@media(prefers-reduced-motion:reduce){#deliveryGoal.celebrate{animation:none}}
 </style></head><body>
-<div id="bar" role="group" aria-label="Araç seçimi"></div><button class="b" id="snd" aria-label="Ses" aria-pressed="true">🔊</button><div id="towHint" role="status"></div><div id="acts" role="group" aria-label="Araç işlevleri"></div><button class="b" id="hn" aria-label="Korna"></button>
+<div id="bar" role="group" aria-label="Araç seçimi"></div><button class="b" id="snd" aria-label="Ses" aria-pressed="true">🔊</button><div id="deliveryGoal" role="status">📦 ⭐ ⭐ ⭐</div><div id="towHint" role="status"></div><div id="acts" role="group" aria-label="Araç işlevleri"></div><button class="b" id="hn" aria-label="Korna"></button>
 <div class="ov on" id="st"><div id="startVehicles" aria-hidden="true"></div><button id="play">Oyna</button></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
@@ -542,11 +546,11 @@ if(TG[id]){const q=P[TG[id][0]];if(q)q.tgt=q.tgt?0:TG[id][1]}
 else if(id=='dig'){if(!st.ld&&st.carry<1)st.ld={m:'dig',t:0}}
 else if(id=='dump'){if(!st.ld&&st.carry>0)st.ld={m:'dump',t:0}}
 else if(id==='claw'&&P.bkt){
-  if(v.hold||P.bkt.tgt>.3){P.bkt.tgt=0;releaseLog(v);$('towHint').textContent=''}
+  if(v.hold||P.bkt.tgt>.3){P.bkt.tgt=0;releaseClawCargo(v);$('towHint').textContent=''}
   else{
-    grabLog(v);
+    grabClawCargo(v);
     if(v.hold)P.bkt.tgt=.7;
-    $('towHint').textContent=v.hold?'Kütük tutuldu.':'Pençeyi kütüğün ortasına yaklaştır.';
+    $('towHint').textContent=v.hold?(v.hold.kind==='steel'?'Demir demeti tutuldu.':'Kütük tutuldu.'):'Pençeyi kütüğe veya demir demetine yaklaştır.';
   }
 }
 else if(id=='tow')towToggle(v)}
@@ -618,7 +622,7 @@ function addCargo(kind,sub,x,z,yaw,length=0,variation=0){
   cargo.push(it);
 }
 [['box',34,-9],['brick',34,-14.5],['box',39,-9],['brick',39,-14.5],['box',44,-9],['brick',44,-14.5]].forEach(a=>addCargo('pallet',a[0],a[1],a[2],0));
-const supplySites=[[-26,-8],[-43,-15],[27,-6],[42,1],[-47,18],[-16,15],[6,30],[34,18],[51,40],[13,44],[-31,49],[-13,-31]];
+const supplySites=[[-26,-8],[-43,-15],[27,-6],[42,1],[-47,18],[-16,15],[6,30],[34,18],[51,40],[13,44],[-31,49],[-13,-31],[-6,-23],[8,-29],[13,-7],[-22,6],[22,9],[46,-34],[-49,-38],[35,48]];
 for(const [x,z] of supplySites){
   addCargo('pallet','box',x,z,0);
   addCargo('pallet','cement',x+2.3,z+1,.12);
@@ -627,9 +631,9 @@ for(const [x,z] of supplySites){
 
 const rodGeometry=new THREE.CylinderGeometry(.076,.076,5.8,8);
 rodGeometry.rotateX(Math.PI/2);
-for(const [x,z,heading] of [[-38,-23,.5],[29,-24,-.6],[44,10,.25],[-49,26,-.3],[17,53,.8]]){
+for(const [x,z,heading] of [[-38,-23,.5],[29,-24,-.6],[44,10,.25],[-49,26,-.3],[17,53,.8],[10,-10,.85],[-21,-29,.3],[4,16,-.3],[50,-25,.65]]){
   const stack=new THREE.Group();
-  stack.position.set(x,groundH(x,z),z);stack.rotation.y=heading;
+  stack.position.set(x,groundH(x,z)+.29,z);stack.rotation.y=heading;
   for(const end of [-2,2])bx(stack,1.7,.18,.28,'#8d6849',0,.09,end);
   for(let layer=0;layer<3;layer++)for(let row=0;row<8-layer;row++){
     const rod=new THREE.Mesh(rodGeometry,mat(row%3===0?'#6e554c':'#4d5054'));
@@ -637,6 +641,8 @@ for(const [x,z,heading] of [[-38,-23,.5],[29,-24,-.6],[44,10,.25],[-49,26,-.3],[
     rod.castShadow=true;stack.add(rod);
   }
   for(const end of [-1.6,1.6])bx(stack,1.23,.055,.10,'#ae8862',0,.57,end);
+  for(const part of stack.children)part.position.y-=.29;
+  cargo.push({g:stack,kind:'steel',r:.29,length:5.8,s:'ground',by:null,vx:0,vy:0,hx:0,hz:0});
   scene.add(stack);
 }
 const timberSites=[[-12,-8],[-43,7],[29,8],[45,29],[-21,47]];
@@ -645,15 +651,54 @@ timberSites.forEach(([x,z],site)=>{
     addCargo('log',.27+i*.035,x+i*2.2,z+(i%2)*.7,.22*(site-2)+i*.12,4.2+i*.7,site+i);
   }
 });
+const deliverySite={x:0,z:-26,radius:5.3};
+const deliveryGroundColor='#26a96d';
+const deliveryRing=new THREE.Mesh(new THREE.RingGeometry(4.95,5.3,48),new THREE.MeshBasicMaterial({color:deliveryGroundColor,side:THREE.DoubleSide}));
+deliveryRing.rotation.x=-Math.PI/2;
+deliveryRing.position.set(deliverySite.x,groundH(deliverySite.x,deliverySite.z)+.055,deliverySite.z);
+scene.add(deliveryRing);
+const deliverySign=document.createElement('canvas');
+deliverySign.width=deliverySign.height=128;
+const signContext=deliverySign.getContext('2d');
+signContext.font='82px system-ui';signContext.textAlign='center';signContext.textBaseline='middle';
+signContext.fillText('📦',64,64);
+const marker=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(deliverySign)}));
+marker.position.set(deliverySite.x,3,deliverySite.z);marker.scale.set(2.7,2.7,1);scene.add(marker);
+
+let deliveries=0,lastDelivery=-Infinity;
+function updateDeliveryGoal(){
+  const complete=time-lastDelivery<3;
+  const stars=deliveries===0?0:((deliveries-1)%3)+1;
+  const goal=$('deliveryGoal');
+  const message=complete?(stars===3?'🎉 Harika! 3 yıldız!':'✨ Aferin!'):'📦 Yeşil alana yük bırak';
+  goal.textContent=message+' '+ '⭐'.repeat(stars)+'☆'.repeat(3-stars);
+  goal.classList.toggle('celebrate',complete);
+}
+function creditDelivery(item){
+  const {x,z}=item.g.position;
+  if(item.delivered||Math.hypot(x-deliverySite.x,z-deliverySite.z)>deliverySite.radius)return;
+  item.delivered=true;
+  deliveries++;lastDelivery=time;updateDeliveryGoal();
+  if(on&&ac){
+    const now=ac.currentTime;
+    [523,659,784].forEach((pitch,index)=>{
+      const note=ac.createOscillator(),gain=ac.createGain(),start=now+index*.09;
+      note.frequency.value=pitch;
+      gain.gain.setValueAtTime(.06,start);gain.gain.exponentialRampToValueAtTime(.001,start+.25);
+      note.connect(gain);gain.connect(ac.destination);note.start(start);note.stop(start+.25);
+    });
+  }
+}
+updateDeliveryGoal();
 function inBed(x,z){const h=trk.g.rotation.y,dx=x-trk.g.position.x,dz=z-trk.g.position.z,f=dx*Math.sin(h)+dz*Math.cos(h),l=dx*Math.cos(h)-dz*Math.sin(h);return f>-2.4&&f<.7&&Math.abs(l)<1.1}
-function loadOnTruck(it){const D=trk.g.userData.st.pv.dmp;if(!D)return false;const c=trk.cargo,cap=it.kind==='pallet'?2:3;if(c.some(q=>q.kind!=it.kind)||c.length>=cap)return false;const n=c.length;let sx,sy,sz;
+function loadOnTruck(it){const D=trk.g.userData.st.pv.dmp;if(!D)return false;const c=trk.cargo,cap=it.kind==='pallet'?2:it.kind==='steel'?1:3;if(c.some(q=>q.kind!=it.kind)||c.length>=cap)return false;const n=c.length;let sx,sy,sz;
 if(it.kind=='pallet'){sx=.85+1.35*n;sy=.12;sz=0}else{sx=1.55;sz=[-.59,0,.59][n];sy=.12+it.r}
-if(it.g.parent)it.g.parent.remove(it.g);D.p.add(it.g);it.g.position.set(sx,sy,sz);it.g.rotation.set(0,it.kind=='log'?Math.PI/2:0,0);it.s='truck';it.sx=sx;it.vx=0;it.by=null;c.push(it);return true}
+if(it.g.parent)it.g.parent.remove(it.g);D.p.add(it.g);it.g.position.set(sx,sy,sz);it.g.rotation.set(0,it.kind!=='pallet'?Math.PI/2:0,0);it.s='truck';it.sx=sx;it.vx=0;it.by=null;c.push(it);return true}
 function dropIt(it){it.g.updateMatrixWorld(true);it.s='falling';it.vy=0;it.hx=it.hz=0;it.by=null}
-function grabLog(v){const P=v.g.userData.st.pv;if(v.hold||!P.bkt)return;v.g.updateMatrixWorld(true);const c=P.bkt.p.localToWorld(new V3(0,-.48,0));let b=null,bd=2.4;
-for(const it of cargo)if(it.kind=='log'&&it.s=='ground'){const d=Math.hypot(it.g.position.x-c.x,it.g.position.z-c.z);if(d<bd&&Math.abs(it.g.position.y-c.y)<1.8){bd=d;b=it}}
-if(b){b.s='carried';b.by=v;v.hold=b;cargoStep(0)}}
-function releaseLog(v){const it=v.hold;if(!it)return;v.hold=null;const w=it.g.position;if(!(inBed(w.x,w.z)&&loadOnTruck(it)))dropIt(it)}
+function grabClawCargo(v){const P=v.g.userData.st.pv;if(v.hold||!P.bkt)return;v.g.updateMatrixWorld(true);const c=P.bkt.p.localToWorld(new V3(0,-.48,0));let b=null,bd=2.4;
+for(const it of cargo)if((it.kind==='log'||it.kind==='steel')&&it.s==='ground'){const d=Math.hypot(it.g.position.x-c.x,it.g.position.z-c.z);if(d<bd&&Math.abs(it.g.position.y-c.y)<1.8){bd=d;b=it}}
+if(b){b.s='carried';b.wasCarried=true;b.by=v;v.hold=b;cargoStep(0)}}
+function releaseClawCargo(v){const it=v.hold;if(!it)return;v.hold=null;const w=it.g.position;if(!(inBed(w.x,w.z)&&loadOnTruck(it)))dropIt(it)}
 const towBar=new THREE.Mesh(new THREE.CylinderGeometry(.1,.1,1,12),mat('#e85a29'));
 towBar.castShadow=true;
 towBar.visible=false;
@@ -717,7 +762,7 @@ function drawTow(v){
 }
 function cargoGroundHeight(item){
   const {position,rotation}=item.g;
-  if(item.kind!=='log')return groundH(position.x,position.z);
+  if(item.kind==='pallet')return groundH(position.x,position.z);
   const half=item.length*.48,dx=Math.sin(rotation.y),dz=Math.cos(rotation.y);
   const rear=groundH(position.x-dx*half,position.z-dz*half);
   const front=groundH(position.x+dx*half,position.z+dz*half);
@@ -732,16 +777,16 @@ function cargoGroundHeight(item){
   return support+item.r;
 }
 function cargoStep(dt){
-for(const it of cargo){if(it.s=='carried'){const v=it.by,P=v.g.userData.st.pv;v.g.updateMatrixWorld(true);if(it.kind=='pallet'){it.g.position.copy(P.fork.p.localToWorld(new V3(.23,-.34,0)));it.g.rotation.y=v.hd}else{it.g.position.copy(P.bkt.p.localToWorld(new V3(0,-.48,0)));it.g.rotation.set(0,v.hd,0)}}
-else if(it.s==='ground'&&it.kind==='log'){
+for(const it of cargo){if(it.s=='carried'){const v=it.by,P=v.g.userData.st.pv;v.g.updateMatrixWorld(true);if(P.fork){it.g.position.copy(P.fork.p.localToWorld(new V3(.23,-.34+it.r,0)));it.g.rotation.set(0,v.hd+(it.kind==='steel'?Math.PI/2:0),0)}else{it.g.position.copy(P.bkt.p.localToWorld(new V3(0,-.48,0)));it.g.rotation.set(0,v.hd,0)}}
+else if(it.s==='ground'&&it.kind!=='pallet'){
   const floor=cargoGroundHeight(it);
   if(it.g.position.y>floor+.015){it.s='falling';it.vy=0;it.hx=it.hz=0}
   else it.g.position.y=floor;
 }
-else if(it.s=='falling'){it.vy-=9*dt;const p=it.g.position;p.x+=it.hx*dt;p.z+=it.hz*dt;it.hx*=.96;it.hz*=.96;p.y+=it.vy*dt;const gy=cargoGroundHeight(it);if(p.y<=gy){p.y=gy;it.s='ground'}}}
+else if(it.s=='falling'){it.vy-=9*dt;const p=it.g.position;p.x+=it.hx*dt;p.z+=it.hz*dt;it.hx*=.96;it.hz*=.96;p.y+=it.vy*dt;const gy=cargoGroundHeight(it);if(p.y<=gy){p.y=gy;it.s='ground';if(it.wasCarried)creditDelivery(it)}}}
 const D=trk.g.userData.st.pv.dmp,ang=D?D.ang:0;
 for(const it of trk.cargo.slice()){if(ang>.3){it.vx-=(6*Math.sin(ang)-.8)*dt;it.sx+=it.vx*dt;it.g.position.x=it.sx;
- if(it.sx<-.2){trk.g.updateMatrixWorld(true);const w=new V3();it.g.getWorldPosition(w);D.p.remove(it.g);scene.add(it.g);it.g.position.copy(w);const h=trk.g.rotation.y;it.g.rotation.set(0,h+(it.kind=='log'?Math.PI/2:0),0);it.s='falling';it.vy=0;it.hx=-Math.sin(h)*2.2;it.hz=-Math.cos(h)*2.2;trk.cargo.splice(trk.cargo.indexOf(it),1)}}else it.vx=0}}
+ if(it.sx<-.2){trk.g.updateMatrixWorld(true);const w=new V3();it.g.getWorldPosition(w);D.p.remove(it.g);scene.add(it.g);it.g.position.copy(w);const h=trk.g.rotation.y;it.g.rotation.set(0,h+(it.kind!=='pallet'?Math.PI/2:0),0);it.s='falling';it.vy=0;it.hx=-Math.sin(h)*2.2;it.hz=-Math.cos(h)*2.2;trk.cargo.splice(trk.cargo.indexOf(it),1)}}else it.vx=0}}
 function stepSt(g,dt){const st=g.userData.st;for(const k in st.pv){const q=st.pv[k];q.ang+=(q.tgt-q.ang)*Math.min(1,dt*5);if(k=='fork')q.p.position.y=q.base.y+q.ang;else q.p.rotation.z=q.ang}}
 function overTruck(x,z){const h=trk.g.rotation.y,dx=x-trk.g.position.x,dz=z-trk.g.position.z,f=dx*Math.sin(h)+dz*Math.cos(h),l=dx*Math.cos(h)-dz*Math.sin(h);return Math.abs(l)<2.3&&f>-4.2&&f<2.6}
 const digMotion=[
@@ -840,8 +885,8 @@ function keepClawAboveGround(vehicle,arm,claw){
 }
 function vehStep(v,dt){const st=v.g.userData.st,P=st.pv,F=st.flag,n=v.d.n,fx=Math.sin(v.hd),fz=Math.cos(v.hd);
 if(n=='Forklift'&&P.fork){const q=P.fork;if(F.fup)q.tgt=Math.min(2.2,q.tgt+1.2*dt);if(F.fdn)q.tgt=Math.max(0,q.tgt-1.2*dt);const cs=Math.cos(v.hd);
- if(!v.hold&&F.fup){for(const it of cargo)if(it.kind=='pallet'&&it.s=='ground'){const dx=it.g.position.x-v.x,dz=it.g.position.z-v.z,f=dx*fx+dz*fz,l=dx*cs-dz*fx;if(f>1.2&&f<3.5&&Math.abs(l)<1.2){it.s='carried';it.by=v;v.hold=it;break}}}
- if(v.hold&&F.fdn){const it=v.hold,w=it.g.position;if(inBed(w.x,w.z)){if(w.y<=trk.g.position.y+1.5&&loadOnTruck(it))v.hold=null}else if(w.y<=groundH(w.x,w.z)+.3){dropIt(it);v.hold=null}}}
+ if(!v.hold&&F.fup){for(const it of cargo)if((it.kind==='pallet'||it.kind==='steel')&&it.s==='ground'){const dx=it.g.position.x-v.x,dz=it.g.position.z-v.z,f=dx*fx+dz*fz,l=dx*cs-dz*fx;if(f>1.2&&f<(it.kind==='steel'?4.2:3.5)&&Math.abs(l)<(it.kind==='steel'?1.7:1.2)){it.s='carried';it.wasCarried=true;it.by=v;v.hold=it;break}}}
+ if(v.hold&&F.fdn){const it=v.hold,w=it.g.position;if(inBed(w.x,w.z)){if(w.y<=trk.g.position.y+1.5&&loadOnTruck(it))v.hold=null}else if(w.y<=cargoGroundHeight(it)+.3){dropIt(it);v.hold=null}}}
 if(n==='Pençeli'){
   if(F.aup)P.arm.tgt=Math.min(.5,P.arm.tgt+.9*dt);
   if(F.adn)P.arm.tgt=Math.max(-.55,P.arm.tgt-.9*dt);
@@ -972,7 +1017,7 @@ $('hn').innerHTML=actionIcon('horn');$('hn').onclick=horn;
 $('snd').onclick=()=>{on=!on;$('snd').textContent=on?'🔊':'🔇';$('snd').setAttribute('aria-pressed',String(on));if(!on)window.speechSynthesis?.cancel()};
 switchTo(VB.findIndex(d=>d.n=='Kepçe'),true);
 // ---- döngü
-function tick(){requestAnimationFrame(tick);const dt=Math.min(Math.max(clock.getDelta(),.001),.05);time+=dt;const F=fleet[ci],k=cur.z||1,rv=F.r,previousHeading=hd;let want=0,sA=null,yaw=0;
+function tick(){requestAnimationFrame(tick);const dt=Math.min(Math.max(clock.getDelta(),.001),.05);time+=dt;if(time-dt-lastDelivery<3&&time-lastDelivery>=3)updateDeliveryGoal();const F=fleet[ci],k=cur.z||1,rv=F.r,previousHeading=hd;let want=0,sA=null,yaw=0;
 if(touch?.reverse){
   const angle=groundDirection(touch.x,touch.y);
   if(angle!==null){sA=angle+Math.PI;want=-4}
