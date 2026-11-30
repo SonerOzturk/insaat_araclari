@@ -308,18 +308,24 @@ function updChunk(c){
   c.g.attributes.position.needsUpdate=c.g.attributes.normal.needsUpdate=true;
 }
 // Each pile uses the same height field as digging and dumping.
+const gravelTypes=[new THREE.Color('#8c9090'),new THREE.Color('#b7aa94'),new THREE.Color('#737e8b'),new THREE.Color('#a88169')];
 const sandPiles=[
   [-13,-3,5.5,4.5,2.3,.70],[2,-2,7.0,5.5,3.0,-.30],[16,0,4.0,3.5,1.5,.45],
   [-37,22,7.0,6.0,3.2,.60],[-27,29,6.0,5.0,2.5,-.20],[-34,37,5.0,4.5,2.1,.40],
-  [24,26,10.0,7.5,4.2,-.55],[14,18,5.5,4.0,1.7,.35],[37,33,5.0,4.5,2.0,.60]
-].map(([x,z,rx,rz,height,angle])=>({x,z,rx,rz,height,cos:Math.cos(angle),sin:Math.sin(angle)}));
+  [24,26,10.0,7.5,4.2,-.55],[14,18,5.5,4.0,1.7,.35],[37,33,5.0,4.5,2.0,.60],
+  [-30,0,5,4,2.4,.3,0],[-8,23,6,4,2.6,-.4,1],[21,-29,5,4,2.2,.6,2],
+  [49,15,6,5,3.2,-.3,3],[-47,34,5,4,2.3,.5,2],[2,49,7,5,3,.1,0]
+].map(([x,z,rx,rz,height,angle,gravel])=>({x,z,rx,rz,height,gravel,cos:Math.cos(angle),sin:Math.sin(angle)}));
+function pileProfile(pile,x,z){
+  const dx=x-pile.x,dz=z-pile.z;
+  const u=(dx*pile.cos+dz*pile.sin)/pile.rx;
+  const v=(-dx*pile.sin+dz*pile.cos)/pile.rz;
+  return Math.max(0,1-Math.hypot(u,v));
+}
 function initialSandHeight(x,z){
   let height=0;
   for(const pile of sandPiles){
-    const dx=x-pile.x,dz=z-pile.z;
-    const u=(dx*pile.cos+dz*pile.sin)/pile.rx;
-    const v=(-dx*pile.sin+dz*pile.cos)/pile.rz;
-    const t=Math.max(0,1-Math.hypot(u,v));
+    const t=pileProfile(pile,x,z);
     height+=pile.height*t*t*(3-2*t);
   }
   return height;
@@ -359,10 +365,23 @@ function makeSandTexture(){
 }
 const sandTexture=makeSandTexture();
 const sandMaterial=new THREE.MeshLambertMaterial({color:sandColor,map:sandTexture});
+const terrainMaterial=new THREE.MeshLambertMaterial({map:sandTexture,vertexColors:true});
+const terrainSandColor=new THREE.Color(sandColor),terrainColor=new THREE.Color();
+const gravelPiles=sandPiles.filter(pile=>pile.gravel!==undefined);
 for(let cj=0;cj<NC;cj++)for(let ci=0;ci<NC;ci++){const n=(CH+1)*(CH+1),pos=new Float32Array(n*3),nor=new Float32Array(n*3),uv=new Float32Array(n*2),idx=[];
 for(let b=0;b<=CH;b++)for(let a=0;a<=CH;a++){const q=b*(CH+1)+a;pos[q*3]=GO+Math.min(GN-1,ci*CH+a);pos[q*3+2]=GO+Math.min(GN-1,cj*CH+b);uv[q*2]=pos[q*3]/10;uv[q*2+1]=pos[q*3+2]/10;if(a<CH&&b<CH)idx.push(q,q+CH+1,q+1,q+1,q+CH+1,q+CH+2)}
-const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('normal',new THREE.BufferAttribute(nor,3));g.setAttribute('uv',new THREE.BufferAttribute(uv,2));g.setIndex(idx);
-g.boundingSphere=new THREE.Sphere(new THREE.Vector3(GO+ci*CH+8,1,GO+cj*CH+8),16);const c={g,pos,nor,ci,cj};{const mm=new THREE.Mesh(g,sandMaterial);mm.receiveShadow=true;scene.add(mm)}chunks.push(c);updChunk(c)}
+const colors=new Float32Array(n*3);
+for(let q=0;q<n;q++){
+  const offset=q*3,x=pos[offset],z=pos[offset+2];
+  terrainColor.copy(terrainSandColor);
+  for(const pile of gravelPiles){
+    const weight=Math.min(1,pileProfile(pile,x,z)*5);
+    terrainColor.lerp(gravelTypes[pile.gravel],weight);
+  }
+  terrainColor.toArray(colors,offset);
+}
+const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('normal',new THREE.BufferAttribute(nor,3));g.setAttribute('uv',new THREE.BufferAttribute(uv,2));g.setAttribute('color',new THREE.BufferAttribute(colors,3));g.setIndex(idx);
+g.boundingSphere=new THREE.Sphere(new THREE.Vector3(GO+ci*CH+8,1,GO+cj*CH+8),16);const c={g,pos,nor,ci,cj};{const mm=new THREE.Mesh(g,terrainMaterial);mm.receiveShadow=true;scene.add(mm)}chunks.push(c);updChunk(c)}
 {
   const floor=new THREE.PlaneGeometry(500,500),uv=floor.attributes.uv;
   for(let i=0;i<uv.count;i++)uv.setXY(i,(uv.getX(i)-.5)*50,(.5-uv.getY(i))*50);
@@ -543,6 +562,18 @@ if(HOLD[id]){
 const V3=THREE.Vector3;
 function mkPallet(kind){const g=new THREE.Group();[-.5,0,.5].forEach(z=>bx(g,1,.1,.14,'#a8773f',0,.05,z));for(let i=0;i<5;i++)bx(g,.16,.04,1.2,'#c89a5a',-.42+i*.21,.12,0);
 if(kind=='box'){[0,1].forEach(L=>[-1,1].forEach(i=>[-1,1].forEach(j=>{bx(g,.46,.36,.52,L?'#d2b074':'#c9a46a',i*.24,.14+.18+L*.37,j*.28);bx(g,.47,.02,.07,'#efe0b8',i*.24,.14+.37+L*.37,j*.28)})))}
+else if(kind==='cement'){
+  const sackMaterial=mat('#d6d1be'),stripe=mat('#32867f');
+  const bag=new THREE.SphereGeometry(1,12,8);
+  for(let layer=0;layer<3;layer++)for(const side of [-1,1]){
+    const sack=new THREE.Mesh(bag,sackMaterial);
+    sack.scale.set(.47,.13,.28);
+    sack.position.set(0,.22+layer*.19,side*.28);
+    sack.castShadow=true;g.add(sack);
+    const mark=new THREE.Mesh(new THREE.BoxGeometry(.14,.025,.32),stripe);
+    mark.position.copy(sack.position);mark.position.y+=.115;g.add(mark);
+  }
+}
 else{for(let L=0;L<6;L++)[-1,1].forEach(i=>{const c=(L+(i>0?1:0))%2?'#a63f26':'#b5482d';if(L%2==0)bx(g,.95,.1,.54,c,0,.14+.05+L*.105,i*.28);else bx(g,.46,.1,1.1,c,i*.25,.14+.05+L*.105,0)})}
 scene.add(g);return g}
 const barkColors=['#513521','#69422a','#805738','#976a45'].map(color=>new THREE.Color(color));
@@ -587,6 +618,27 @@ function addCargo(kind,sub,x,z,yaw,length=0,variation=0){
   cargo.push(it);
 }
 [['box',34,-9],['brick',34,-14.5],['box',39,-9],['brick',39,-14.5],['box',44,-9],['brick',44,-14.5]].forEach(a=>addCargo('pallet',a[0],a[1],a[2],0));
+const supplySites=[[-26,-8],[-43,-15],[27,-6],[42,1],[-47,18],[-16,15],[6,30],[34,18],[51,40],[13,44],[-31,49],[-13,-31]];
+for(const [x,z] of supplySites){
+  addCargo('pallet','box',x,z,0);
+  addCargo('pallet','cement',x+2.3,z+1,.12);
+  addCargo('pallet','brick',x-.5,z+3,-.12);
+}
+
+const rodGeometry=new THREE.CylinderGeometry(.076,.076,5.8,8);
+rodGeometry.rotateX(Math.PI/2);
+for(const [x,z,heading] of [[-38,-23,.5],[29,-24,-.6],[44,10,.25],[-49,26,-.3],[17,53,.8]]){
+  const stack=new THREE.Group();
+  stack.position.set(x,groundH(x,z),z);stack.rotation.y=heading;
+  for(const end of [-2,2])bx(stack,1.7,.18,.28,'#8d6849',0,.09,end);
+  for(let layer=0;layer<3;layer++)for(let row=0;row<8-layer;row++){
+    const rod=new THREE.Mesh(rodGeometry,mat(row%3===0?'#6e554c':'#4d5054'));
+    rod.position.set((row-(7-layer)/2)*.15,.25+layer*.13,0);
+    rod.castShadow=true;stack.add(rod);
+  }
+  for(const end of [-1.6,1.6])bx(stack,1.23,.055,.10,'#ae8862',0,.57,end);
+  scene.add(stack);
+}
 const timberSites=[[-12,-8],[-43,7],[29,8],[45,29],[-21,47]];
 timberSites.forEach(([x,z],site)=>{
   for(let i=0;i<3;i++){
@@ -754,11 +806,47 @@ function stepExcavator(v,dt){
   }
   if(t===last[0])st.ld=null;
 }
+const clawProbe=new THREE.Vector3();
+const clawContactPoints=[[.02,-1.02,.15],[.02,-1.02,-.15],[.02,-.57,.48],[.02,-.57,-.48]];
+function keepClawAboveGround(vehicle,arm,claw){
+  function fits(angle){
+    arm.p.rotation.z=angle;
+    claw.p.updateWorldMatrix(true,false);
+    for(const point of clawContactPoints){
+      clawProbe.set(...point).applyMatrix4(claw.p.matrixWorld);
+      if(clawProbe.y<groundH(clawProbe.x,clawProbe.z)+.14)return false;
+    }
+    if(vehicle.hold){
+      clawProbe.set(0,-.48,0).applyMatrix4(claw.p.matrixWorld);
+      const log=vehicle.hold,half=log.length*.48;
+      const dx=Math.sin(vehicle.hd)*half,dz=Math.cos(vehicle.hd)*half;
+      for(const fraction of [-1,-.5,0,.5,1]){
+        if(clawProbe.y-log.r<groundH(clawProbe.x+dx*fraction,clawProbe.z+dz*fraction))return false;
+      }
+    }
+    return true;
+  }
+  let low=Math.min(arm.ang,arm.tgt);
+  if(!fits(low)){
+    let high=.65;
+    for(let i=0;i<9;i++){
+      const middle=(low+high)/2;
+      if(fits(middle))high=middle;else low=middle;
+    }
+    arm.tgt=Math.max(arm.tgt,high);
+    arm.ang=Math.max(arm.ang,high);
+  }
+  arm.p.rotation.z=arm.ang;
+}
 function vehStep(v,dt){const st=v.g.userData.st,P=st.pv,F=st.flag,n=v.d.n,fx=Math.sin(v.hd),fz=Math.cos(v.hd);
 if(n=='Forklift'&&P.fork){const q=P.fork;if(F.fup)q.tgt=Math.min(2.2,q.tgt+1.2*dt);if(F.fdn)q.tgt=Math.max(0,q.tgt-1.2*dt);const cs=Math.cos(v.hd);
  if(!v.hold&&F.fup){for(const it of cargo)if(it.kind=='pallet'&&it.s=='ground'){const dx=it.g.position.x-v.x,dz=it.g.position.z-v.z,f=dx*fx+dz*fz,l=dx*cs-dz*fx;if(f>1.2&&f<3.5&&Math.abs(l)<1.2){it.s='carried';it.by=v;v.hold=it;break}}}
  if(v.hold&&F.fdn){const it=v.hold,w=it.g.position;if(inBed(w.x,w.z)){if(w.y<=trk.g.position.y+1.5&&loadOnTruck(it))v.hold=null}else if(w.y<=groundH(w.x,w.z)+.3){dropIt(it);v.hold=null}}}
-if(n=='Pençeli'&&P.arm){if(F.aup)P.arm.tgt=Math.min(.5,P.arm.tgt+.9*dt);if(F.adn)P.arm.tgt=Math.max(-.55,P.arm.tgt-.9*dt)}
+if(n==='Pençeli'){
+  if(F.aup)P.arm.tgt=Math.min(.5,P.arm.tgt+.9*dt);
+  if(F.adn)P.arm.tgt=Math.max(-.55,P.arm.tgt-.9*dt);
+  keepClawAboveGround(v,P.arm,P.bkt);
+}
 if(n==='Kepçe'&&st.ld)stepExcavator(v,dt);
 if(st.cm){st.cm.visible=st.carry>.5;st.cm.scale.set(.25,.06+.22*st.carry/CB,.37)}
 if(n=='Bulldozer'&&P.blade&&P.blade.tgt<.1&&v.sp>1){const rx=Math.cos(v.hd),rz=-Math.sin(v.hd);for(let l=-1.2;l<=1.21;l+=1.2){const x0=v.x+fx*3+rx*l,z0=v.z+fz*3+rz*l,hh=Math.max(0,groundH(x0,z0)),got=sandTake(x0,z0,1.4,Math.min(2,v.sp*dt*hh*1.4),0);if(got>0){sandPut(x0+fx*1.8,z0+fz*1.8,1.4,got);if(fr%2==0)dust(x0,.4,z0,1,.8)}}}
