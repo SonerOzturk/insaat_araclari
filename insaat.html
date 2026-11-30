@@ -1,0 +1,381 @@
+<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Minik Sürücü</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#bfe9ff;font-family:system-ui,sans-serif;touch-action:none}
+canvas{display:block;width:100%;height:100%}
+.b{position:absolute;border:0;border-radius:26px;background:#fff;box-shadow:0 4px 0 #0003;font-size:34px;width:72px;height:72px;cursor:pointer}
+.b:active{transform:scale(.92)}
+#g{top:calc(12px + env(safe-area-inset-top));left:12px;width:auto;padding:0 20px;font-size:24px;font-weight:700}
+#snd{top:calc(12px + env(safe-area-inset-top));right:12px}
+#hn{bottom:calc(20px + env(safe-area-inset-bottom));right:16px;width:104px;height:104px;font-size:52px;background:#ffd23f;border-radius:50%}
+.ov{position:fixed;inset:0;background:#e9f7ffee;display:none;overflow:auto;touch-action:pan-y;padding:calc(16px + env(safe-area-inset-top)) 16px 24px;text-align:center}
+.ov.on{display:block}
+#st{flex-direction:column;align-items:center;justify-content:center;background:#bfe9ff}
+#st.on{display:flex}
+#st h1{font-size:44px;margin:0 0 24px;color:#e8531e}
+#play{font-size:56px;font-weight:800;padding:24px 56px;border:0;border-radius:60px;background:#3ecf5a;color:#fff;box-shadow:0 8px 0 #2a9d3a}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:12px;max-width:640px;margin:0 auto 16px}
+.c{border:0;border-radius:22px;background:#fff;box-shadow:0 4px 0 #0002;padding:10px 4px;font-size:44px;cursor:pointer}
+.c small{display:block;font-size:15px;font-weight:700;margin-top:2px}
+.c:active{transform:scale(.94)}
+#cols{display:flex;justify-content:center;gap:12px;flex-wrap:wrap;margin:8px 0 20px}
+.k{width:52px;height:52px;border-radius:50%;border:4px solid #fff;box-shadow:0 3px 0 #0003;cursor:pointer}
+#cl{font-size:30px;font-weight:800;padding:14px 40px;border:0;border-radius:40px;background:#3ecf5a;color:#fff}
+#bar{position:absolute;left:8px;right:8px;top:calc(8px + env(safe-area-inset-top));display:flex;gap:6px;overflow-x:auto;padding:4px;touch-action:pan-x;-webkit-overflow-scrolling:touch}#bar::-webkit-scrollbar{display:none}.v{flex:0 0 auto;border:0;border-radius:16px;background:#fff;box-shadow:0 3px 0 #0003;padding:5px 9px;font-size:22px;min-width:62px;cursor:pointer}.v small{display:block;font-size:11px;font-weight:700;margin-top:1px}.v.on{background:#ffd23f;transform:translateY(2px)}#snd{top:calc(92px + env(safe-area-inset-top));width:56px;height:56px;font-size:26px}#acts{position:absolute;left:12px;right:136px;bottom:calc(20px + env(safe-area-inset-bottom));display:flex;gap:10px;flex-wrap:wrap;pointer-events:none}.a{pointer-events:auto;border:0;border-radius:24px;background:#fff;box-shadow:0 4px 0 #0003;padding:8px 16px;font-size:18px;font-weight:700;display:flex;flex-direction:column;align-items:center;min-width:80px;cursor:pointer;touch-action:manipulation}.a b{font-size:30px}.a.on{background:#ffd23f}.a:active{transform:scale(.93)}</style></head><body>
+<div id="bar"></div><button class="b" id="snd">🔊</button><div id="acts"></div><button class="b" id="hn">📣</button>
+<div class="ov on" id="st"><h1>🚗 İnşaat Araçları</h1><button id="play">OYNA</button></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const R_=Math.PI/2;
+// Model coordinates: x forward, y up, z across. Every tube is built from its actual end points.
+const B=(x,y,z,a,b,c,col)=>['b',[a,b,c],[x,y,z],col];
+const E=(x,y,z,a,b,c,col)=>['s',[1],[x,y,z],col,0,[a,b,c]];
+const C=(axis,x,y,z,r,h,col,r2=r)=>[axis,[r,r2,h],[x,y,z],col];
+const rectBeam=(a,b,w,h,col)=>['rectbeam',[...a,...b,w,h],[0,0,0],col];
+const beam=(a,b,r,col)=>['beam',[...a,...b,r],[0,0,0],col];
+const L=(rings,col)=>['loft',rings,[0,0,0],col];
+const Q=(rings,col)=>['shell',rings,[0,0,0],col]; // [x,centerY,halfHeight,halfWidth]
+const shapes=x=>typeof x[0]==='string'?[x]:x.flatMap(shapes); const P=(n,...s)=>({n,s:shapes(s)});
+const dark='#263238',glass='#315875',silver='#aebbc5',rubber='#252932',white='#f5f7fa',red='#e94739',yellow='#ffcb36';
+const sides=[-1,1];
+const pair=(f)=>sides.flatMap(s=>{const a=f(s);return typeof a[0]==='string'?[a]:a});
+const wheel=(x,y,z,r,w=.34,spoked=false)=>[...(spoked?[['torus',[r*.89,r*.11],[x,y,z],rubber],['torus',[r*.77,r*.035],[x,y,z],silver],...Array.from({length:10},(_,i)=>{let a=i*Math.PI/5;return beam([x,y,z],[x+Math.cos(a)*r*.76,y+Math.sin(a)*r*.76,z],.027,silver)})]:[C('z',x,y,z,r,w,rubber),C('z',x,y,z,r*.58,w+.025,silver),beam([x-r*.34,y-r*.10,z],[x+r*.31,y+r*.18,z],.032,silver),beam([x-r*.05,y-r*.40,z],[x+r*.23,y-r*.05,z],.028,'#7a8892'),C('z',x+r*.24,y+r*.08,z,r*.10,w+.055,'#d7dde1')]),C('z',x,y,z,r*.19,w+.07,'#687782'),C('z',x-r*.16,y+r*.18,z,r*.055,w+.07,'#f3f6f8')];
+const trainWheel=(x,y,z,r,w=.27)=>[['torus',[r*.91,r*.09],[x,y,z],rubber],['torus',[r*.75,r*.028],[x,y,z],silver],...Array.from({length:8},(_,i)=>{let a=i*Math.PI/4;return beam([x,y,z],[x+Math.cos(a)*r*.67,y+Math.sin(a)*r*.67,z],.022,silver)}),C('z',x,y,z,r*.18,w+.065,'#6b7780'),C('z',x+r*.38,y-r*.03,z,r*.075,w+.065,'#d3aa3c'),beam([x-r*.48,y-r*.10,z],[x+r*.47,y-r*.04,z],.038,'#b5bcc4')];
+const axle=(x,r,z,w=.4,y=r)=>P('Tekerlek ve aks',beam([x,y,-z],[x,y,z],Math.min(.13,r*.28),dark),B(x,Math.max(y,.76),0,.29,Math.max(.25,1.65-2*y),.55,dark),pair(s=>wheel(x,y,s*z,r,w)));
+const trainAxle=(x,r,z,w=.27,y=.52)=>[beam([x,y,-z],[x,y,z],Math.min(.11,r*.24),dark),pair(s=>trainWheel(x,y,s*z,r,w))];
+const lamps=(x,y,z)=>pair(s=>[B(x,y,s*z,.10,.21,.34,'#fff4ba')]);
+const tailLamps=(x,y,z)=>pair(s=>[B(x,y,s*z,.10,.19,.29,'#f44336')]);
+// Closed cab shells, with windshield and side/rear glazing bonded to the body.
+function cab(x,y,w,h,d,col,car=false){const a=x-w*.5,b=x+w*.5;
+ const rings=[[a,y,.43*h,.46*d],[a+.15*w,y,.5*h,.5*d],[b-.24*w,y,.5*h,.5*d],[b,y-.08*h,.40*h,.46*d]];
+ return [Q(rings,col),
+ ...pair(t=>[surfaceWindow(rings,a+.19*w,x-.025*w,t,.0005,.27,glass,.24),surfaceWindow(rings,x+.035*w,b-.13*w,t,.0005,.27,glass,.24),B(x+.16*w,y-.26*h,t*d*.498,.23,.045,.04,silver)]),
+ B(b+.012,y+.065*h,0,.037,h*.44,d*.76,glass),B(a-.012,y+.045*h,0,.037,h*.42,d*.72,glass),B(x,y-h*.46,0,w*.85,.10,d*.9,col)];}
+function car(name,c,police=false){return {n:name,c,env:'road',st:[B(0,.69,0,3.85,.29,1.52,dark),Q([[-2.12,1.02,.30,.80],[-1.75,1.04,.42,.94],[1.63,1.04,.42,.94],[2.12,.98,.29,.80]],c),B(2.05,.75,0,.18,.17,1.70,silver),B(-2.05,.75,0,.18,.17,1.70,silver),Q([[.80,1.31,.14,.84],[1.43,1.31,.17,.88],[1.99,1.21,.12,.79]],c),Q([[-2,1.23,.12,.81],[-1.35,1.30,.16,.87],[-1.12,1.29,.13,.84]],c)],parts:()=>[P('Kapalı yolcu kabini',cab(-.2,1.65,2.0,.88,1.65,police?white:c,true),...(police?[B(-.2,2.13,0,.51,.12,.95,dark),B(-.2,2.24,.24,.48,.16,.43,'#e53935'),B(-.2,2.24,-.24,.48,.16,.43,'#1976ff')]:[])),
+ P('Ön far takımı',B(2.14,1.06,0,.13,.25,1.54,dark),pair(t=>[B(2.22,1.06,t*.53,.09,.24,.43,'#fff4ba'),B(2.27,1.08,t*.53,.018,.13,.31,'#fffef0')]),B(2.22,1.06,0,.045,.12,.57,silver)),
+ P('Arka stop lambası takımı',B(-2.14,1.06,0,.13,.23,1.54,dark),pair(t=>[B(-2.22,1.06,t*.53,.09,.22,.43,'#e53935'),B(-2.27,1.10,t*.53,.018,.065,.30,'#ffb249')]),B(-2.22,1.06,0,.045,.09,.56,silver)),axle(1.33,.51,.90),axle(-1.33,.51,.90)]}}
+const chassis=(len=5.1)=>[B(0,.77,0,len,.32,1.37,dark),B(len/2-.1,.70,0,.19,.29,1.82,silver),B(-len/2+.1,.70,0,.19,.24,1.70,silver)];
+const truckCab=(c,siren=false)=>P('Sürücü kabini',cab(1.65,1.77,1.65,1.59,1.80,c),B(2.45,1.18,0,.12,.37,1.52,dark),...lamps(2.52,1.18,.65),...pair(s=>[beam([2.16,1.94,s*.84],[2.16,1.94,s*1.08],.06,dark),B(2.16,1.94,s*1.10,.15,.28,.12,dark)]),...(siren?[B(1.65,2.58,0,.55,.10,1.0,dark),B(1.65,2.69,.26,.49,.17,.45,red),B(1.65,2.69,-.26,.49,.17,.45,'#1976ff')]:[]));
+const truckW=()=>[axle(1.64,.56,.91,.42),axle(-1.48,.56,.91,.42)];
+const ladder=()=>P('Merdiven',pair(s=>[B(-.8,2.82,s*.28,3.05,.10,.10,silver)]),Array.from({length:10},(_,i)=>B(-2.18+i*.30,2.82,0,.08,.08,.63,silver)),B(-.8,2.66,0,.78,.25,.8,dark));
+function truck(n,c,extra,siren=false,st=[]){return {n,c,env:'road',z:1.18,st:[...chassis(),...st],parts:()=>[truckCab(c,siren),...extra(),...truckW()]}}
+const V=[car('Araba',red),car('Polis','#1762b7',true),
+ truck('İtfaiye',red,()=>[P('Ekipman kasası',B(-.84,1.75,0,3.00,1.57,1.86,red),pair(s=>[B(-.85,1.81,s*.94,2.55,1.03,.06,silver),...Array.from({length:7},(_,i)=>B(-.85,1.38+i*.13,s*.98,2.52,.025,.025,'#748591'))]),B(-.85,2.52,0,3.04,.14,1.9,yellow),C('x',-2.38,1.83,0,.43,.18,dark),C('x',-2.49,1.83,0,.27,.12,red)),ladder()],true),
+ truck('Ambulans',white,()=>[P('Hasta kabini',B(-.84,1.88,0,3.0,1.9,1.88,white),B(-.84,2.86,0,2.98,.12,1.85,white),pair(s=>[B(-.84,1.30,s*.95,2.96,.18,.045,red),B(-.98,2.17,s*.955,.62,.19,.04,red),B(-.98,2.17,s*.96,.19,.62,.04,red),B(-.05,2.31,s*.95,.65,.42,.05,glass)]),B(-2.36,2.18,0,.08,.67,1.38,glass),B(-2.41,1.85,0,.05,1.64,.06,silver))],true),
+ truck('Kamyon','#2586d9',()=>[P('Damper',B(-.85,1.08,0,3.05,.26,1.9,'#ef8b20'),pair(s=>[B(-.85,1.48,s*.86,3.05,.8,.16,'#ef8b20')]),B(.64,1.51,0,.14,.9,1.8,'#d26916'),B(-2.34,1.49,0,.14,.8,1.8,'#d26916'))]),
+ truck('Mikser','#f39424',()=>[P('Tambur',L([[-2.40,1.93,.33,.33],[-1.85,2.16,.77,.77],[-.9,2.26,.91,.91],[.07,2.10,.62,.62],[.42,1.98,.34,.34]],silver),...[-1.78,-1.12,-.46,.18].map((x,i)=>['torus',[[.68,.76,.80,.56][i],.08],[x,[2.14,2.24,2.19,2.04][i],0],'#ef8b20',[0,R_,-.72+i*.22]]),beam([-1.86,2.58,-.46],[-.12,1.74,.46],.055,'#ef8b20'),beam([-1.86,2.58,.46],[-.12,1.74,-.46],.055,'#ef8b20'),B(-1.95,1.23,0,.32,.66,.9,dark)),P('Boşaltma oluğu',beam([-2.2,1.94,0],[-3.05,1.22,0],.18,silver),B(-2.2,1.68,0,.35,.55,.55,dark))],false,[B(-.9,1.11,0,3,.36,1.32,dark)]),
+ {n:'Kepçe',c:yellow,env:'road',z:1.22,st:[B(0,1.02,0,3.65,.5,1.55,dark),B(-1.15,1.58,0,1.45,.8,1.6,yellow)],parts:()=>[P('Kabin',cab(-.10,2.16,1.36,1.47,1.48,yellow)),P('Yükleyici kolu',pair(s=>[beam([.25,1.65,s*.78],[2.48,1.15,s*.78],.17,yellow),beam([-.35,1.4,s*.72],[1.68,1.43,s*.72],.10,silver)]),beam([2.48,1.15,-.78],[2.48,1.15,.78],.16,dark)),P('Kova',B(2.74,.72,0,.90,.14,1.95,dark),B(2.37,1.06,0,.14,.75,1.95,dark),pair(s=>B(2.74,1.02,s*.92,.90,.63,.12,dark)),B(3.17,.72,0,.18,.14,1.99,silver)),axle(1.22,.73,1.02,.48),axle(-1.22,.73,1.02,.48)]},
+ truck('Vinç','#e6aa18',()=>[P('Döner gövde ve destekler',C('y',-.8,1.14,0,.78,.35,dark),B(-.8,1.56,0,2.1,.66,1.55,yellow),pair(s=>[beam([-1,1.04,0],[-1,1.04,s*1.52],.11,silver),beam([-1,1.04,s*1.52],[-1,.13,s*1.52],.13,silver),B(-1,.10,s*1.52,.48,.17,.48,dark)])),P('Teleskop kolu ve kanca',rectBeam([-.9,1.85,0],[1.05,3.3,0],0.52,0.47,yellow),rectBeam([.75,3.08,0],[3.7,5.1,0],0.32,0.29,silver),beam([3.7,5.1,0],[3.7,3.68,0],.045,dark),E(3.7,3.60,0,.22,.24,.19,red))]),
+ truck('Çekici','#f36b32',()=>[P('Çekici platformu',B(-.86,1.12,0,3.1,.28,1.89,silver),pair(s=>B(-.86,1.27,s*.91,3.1,.12,.12,yellow))),P('Kaldırma kolu ve kanca',B(-.1,1.48,0,.52,.67,.55,dark),beam([-.1,1.77,0],[-2.46,2.86,0],.18,yellow),beam([-2.46,2.86,0],[-2.46,2.02,0],.045,dark),E(-2.46,1.98,0,.17,.20,.17,red))],true),
+ {n:'Traktör',c:'#299451',env:'road',z:1.1,st:[B(0,1.08,0,3.5,.46,1.06,dark)],parts:()=>[P('Motor ve egzoz',Q([[.15,1.72,.45,.46],[1.55,1.68,.42,.49],[1.85,1.59,.30,.46]],'#299451'),B(1.87,1.61,0,.08,.53,.75,dark),C('y',1.18,2.28,.32,.08,.95,dark),...lamps(1.90,1.68,.31)),P('Kabin ve çamurluklar',cab(-.75,2.53,1.42,1.61,1.45,'#299451'),pair(s=>[B(-.95,2.04,s*1.04,1.45,.13,.65,'#299451')])),axle(-.95,1.02,1.03,.55),axle(1.47,.55,.77,.39)]},
+];
+function excavator(n,c,breaker){return {n,c,env:'road',z:1.35,st:[B(0,.72,0,3.05,.48,1.55,dark),C('y',0,1.14,0,.84,.54,silver),Q([[-1.85,1.63,.54,.78],[-.8,1.67,.60,.86],[.25,1.62,.52,.80]],c)],parts:()=>[P('Kabin',cab(.75,1.99,1.28,1.56,1.35,c)),...sides.map(s=>P('Palet',B(0,.70,s*.58,2.35,.32,.78,dark),B(0,.42,s*.98,2.75,.73,.65,rubber),C('z',-1.36,.42,s*.98,.37,.66,rubber),C('z',1.36,.42,s*.98,.37,.66,rubber),...[-1.33,-.66,0,.66,1.33].map(x=>C('z',x,.42,s*.98,.27,.72,silver)))),P('Bom ve hidrolik kol',beam([.40,1.40,0],[2.0,3.3,0],.23,c),beam([2,3.3,0],[3.62,1.45,0],.18,c),beam([.5,1.55,.25],[1.75,2.94,.25],.08,silver),beam([2.05,3.18,.20],[3.10,1.98,.20],.07,silver),C('z',2,3.3,0,.25,.55,dark)),breaker?P('Beton kırıcı',B(3.62,1.23,0,.48,.66,.5,c),beam([3.62,1.12,0],[3.62,.19,0],.12,silver)):P('Pençe',B(3.62,1.37,0,.45,.33,.55,dark),pair(s=>[beam([3.62,1.37,s*.18],[3.62,.83,s*.48],.13,silver),beam([3.62,.83,s*.48],[3.62,.38,s*.15],.11,silver)]))]}}
+V.push(excavator('Pençeli','#26a69a',false),excavator('Beton Kırıcı','#ef8528',true));
+// Aircraft: uninterrupted fuselage, flush cockpit windows, wings with roots intersecting the fuselage.
+const airR=[[-4.0,2.25,.04,.04],[-3.30,2.15,.31,.30],[-2.52,2.02,.67,.67],[1.90,2.02,.78,.78],[2.70,2.04,.66,.69],[3.32,2.03,.36,.43],[3.56,1.99,.04,.04]];const airplaneBody=(col=white)=>L(airR,col);
+function skin(rings,x0,x1,a0,a1,col,exp=1){return ['skin',[rings,x0,x1,a0,a1,exp],[0,0,0],col]}
+function surfaceWindow(rings,x0,x1,side,a0,a1,col,exp=1){return skin(rings,x0,x1,side>0?a0:Math.PI-a1,side>0?a1:Math.PI-a0,col,exp)}
+const aircraftWindows=()=>pair(s=>[...Array.from({length:11},(_,i)=>skin(airR,-2.25+i*.38,-2.06+i*.38,s>0?.15:Math.PI-.43,s>0?.43:Math.PI-.15,glass)),skin(airR,2.38,2.98,s>0?.42:Math.PI-1.02,s>0?1.02:Math.PI-.42,glass)]);
+const fin=(x,y,col)=>[beam([x+.44,y,0],[x-.36,y+1.16,0],.13,col),['poly',[[x+.72,y,0],[x-.70,y,0],[x-.60,y+1.25,0],[x-.32,y+1.25,0],.14],[0,0,0],col]];
+const wing=(s,col,engine)=>P('Kanat'+(engine?' ve motor':''),['wing',[[.93,1.78,s*.39],[-1.00,1.78,s*.39],[-2.10,1.78,s*3.30],[-1.31,1.78,s*3.30],.19],[0,0,0],col],...(engine?[beam([-.17,1.75,s*1.52],[-.17,1.37,s*1.52],.18,silver),C('x',-.20,1.25,s*1.52,.35,1.13,silver),C('x',.39,1.25,s*1.52,.28,.08,dark),C('x',.44,1.25,s*1.52,.12,.07,silver)]:[]));
+const planeTail=(col)=>P('Kuyruk takımı',fin(-3.04,2.35,col),pair(s=>[['wing',[[-2.51,2.23,s*.13],[-3.65,2.23,s*.13],[-3.90,2.23,s*1.42],[-3.25,2.23,s*1.42],.13],[0,0,0],col]]));
+const heliR=[[-1.85,1.82,.28,.28],[-1.25,1.78,.65,.69],[.72,1.78,.74,.77],[1.50,1.72,.50,.62],[1.80,1.65,.06,.08]];
+const seaAirR=[[-3.68,2.08,.06,.06],[-2.65,2.03,.35,.35],[-1.5,2.04,.67,.64],[1.80,2.04,.72,.67],[2.54,2.02,.49,.48],[2.85,2.02,.30,.30]];
+V.push({n:'Helikopter',c:red,env:'road',z:1.28,st:[L(heliR,red),...pair(t=>[surfaceWindow(heliR,-.96,-.28,t,.16,.87,glass),surfaceWindow(heliR,-.20,.58,t,.16,.87,glass)])],parts:()=>[P('Kokpit ön camı',...pair(t=>[surfaceWindow(heliR,.68,1.60,t,.06,1.48,glass)])),P('Kuyruk ve pervane',L([[-4.0,2.02,.12,.12],[-3.65,2.0,.18,.18],[-1.28,1.94,.34,.33]],red),fin(-3.62,2.04,red),beam([-3.75,2.32,0],[-3.75,2.32,.29],.09,silver),B(-3.75,2.32,.29,.11,1.09,.11,dark),B(-3.75,2.32,.29,1.09,.11,.11,dark)),P('Ana rotor',beam([0,2.37,0],[0,3.17,0],.12,silver),B(0,3.18,0,5.2,.10,.22,dark),B(0,3.18,0,.22,.10,5.2,dark)),...sides.map(s=>P('İniş kızağı',beam([-1.55,.18,s*.93],[1.55,.18,s*.93],.09,dark),beam([1.55,.18,s*.93],[1.82,.36,s*.93],.09,dark),...[-.92,.92].map(x=>beam([x,.18,s*.93],[x,1.60,s*.38],.10,silver))))]},
+ {n:'Uçak',c:'#2586d9',env:'road',z:1.62,st:[airplaneBody(),...aircraftWindows()],parts:()=>[...sides.map(s=>wing(s,'#2586d9',true)),planeTail('#2586d9'),P('Ön iniş takımı',beam([2.56,1.58,0],[2.56,.35,0],.10,silver),pair(s=>wheel(2.56,.34,s*.19,.34,.17))),P('Ana iniş takımı',pair(s=>[beam([-.55,1.45,s*.52],[-.55,.45,s*.78],.12,silver),...wheel(-.55,.44,s*.78,.44,.26)]))]},
+ {n:'Deniz uçağı',c:'#e8b522',env:'water',z:1.5,st:[L(seaAirR,yellow),...pair(t=>[surfaceWindow(seaAirR,.60,1.36,t,.13,.78,glass),surfaceWindow(seaAirR,1.43,2.46,t,.14,1.45,glass)])],parts:()=>[P('Üst kanat',B(-.12,2.74,0,1.37,.18,6.15,yellow),pair(s=>beam([-.36,2.10,s*.40],[-.36,2.74,s*1.65],.09,silver))),P('Pervane',beam([2.75,2.02,0],[3.03,2.02,0],.16,silver),B(3.04,2.02,0,.10,2.04,.19,dark),B(3.04,2.02,0,.10,.19,2.04,dark),E(3.11,2.02,0,.23,.22,.22,red)),P('Kuyruk takımı',fin(-2.72,2.13,red),pair(t=>[['wing',[[-2.05,2.10,t*.10],[-3.12,2.10,t*.10],[-3.55,2.10,t*1.28],[-2.85,2.10,t*1.28],.13],[0,0,0],red]])),...sides.map(s=>P('Şamandıra ve bağlantı ayakları',L([[-1.9,.48,.12,.14],[-1.42,.48,.27,.32],[1.42,.49,.28,.32],[1.92,.60,.16,.19]],red).map((v,i)=>i===2?[0,0,s*1.25]:v),...[-.82,.83].map(x=>beam([x,.62,s*1.25],[x,1.88,s*.42],.105,silver))))]});
+V.push({n:'Tren',c:'#25884d',env:'rail',z:1.55,st:[B(0,.85,0,6.7,.30,1.42,dark),B(3.15,.80,0,.35,.48,1.66,dark)],parts:()=>[P('Kazan ve baca',C('x',1.10,1.88,0,.79,3.45,'#25884d'),B(1.10,1.08,0,2.8,.25,1.10,dark),C('x',2.86,1.88,0,.80,.18,dark),C('x',2.98,1.88,0,.32,.12,silver),...[-.40,.55,1.5,2.35].map(x=>C('x',x,1.88,0,.80,.09,'#d5a72b')),beam([2.15,2.50,0],[2.15,3.23,0],.23,dark),C('y',2.15,3.24,0,.31,.14,dark),E(.35,2.59,0,.32,.29,.32,'#d5a72b')),P('Makinist kabini',cab(-1.65,1.98,1.53,1.96,1.62,'#25884d'),B(-1.65,2.96,0,1.75,.16,1.80,dark)),P('Kömür vagonu',B(-2.85,1.16,0,1.6,.35,1.55,dark),pair(s=>B(-2.85,1.54,s*.71,1.62,.66,.13,dark)),B(-3.62,1.54,0,.13,.66,1.42,dark),B(-2.08,1.54,0,.13,.66,1.42,dark),...[-3.35,-2.85,-2.35].map(x=>E(x,1.75,0,.35,.27,.58,rubber))),P('Ana tekerlek takımı',...[-.35,.87,2.09].map(x=>trainAxle(x,.58,.75,.27,.64)),pair(s=>[beam([-.13,.49,s*.88],[2.31,.55,s*.88],.05,'#d6dde3'),beam([-.13,.79,s*.88],[2.31,.85,s*.88],.035,'#a3aab2')])),P('Arka tekerlek takımı',trainAxle(-2.80,.43,.75,.24,.45))]},
+{n:'Tramvay',c:'#d64261',env:'rail',z:1.45,st:[B(0,.83,0,6.25,.32,1.63,dark),Q([[-3.15,1.82,.96,.88],[-2.85,1.82,1.0,.88],[2.85,1.82,1.0,.88],[3.15,1.82,.96,.88]],'#d64261'),B(0,1.32,0,5.84,.18,1.76,white),...pair(s=>[...[-2.35,-1.47,-.58,.73,1.62,2.45].map(x=>B(x,2.03,s*.892,.64,.60,.045,glass))]),B(3.16,2.08,0,.045,.50,1.25,glass),B(-3.16,2.08,0,.045,.50,1.25,glass)],parts:()=>[P('Çatı ve pantograf',B(0,2.78,0,5.85,.20,1.80,white),B(-.5,2.94,0,.82,.18,.55,dark),...pair(s=>[beam([-.9,3.02,s*.19],[.04,3.52,s*.19],.055,dark),beam([.04,3.52,s*.19],[-.51,4.00,s*.19],.055,dark)]),beam([-.51,4.00,-.53],[-.51,4.00,.53],.05,silver)),P('Kapı takımı',pair(s=>[B(.10,1.76,s*.89,.91,1.24,.07,silver),B(-.12,1.97,s*.94,.35,.71,.035,glass),B(.32,1.97,s*.94,.35,.71,.035,glass),B(.10,1.76,s*.95,.035,1.20,.03,dark)])),axle(-2.0,.43,.75,.26,.47),axle(2,.43,.75,.26,.47)]});
+// Marine hulls use a continuous tapered profile, with deck mounted inside the hull envelope.
+const shipHull=(col)=>[L([[-3.9,.95,.08,.08],[-3.4,.96,.55,.75],[-2.7,1.02,.70,1.06],[1.75,1.04,.72,1.08],[2.85,1.12,.66,.77],[3.7,1.18,.12,.06]],col),L([[-3.4,.78,.32,.70],[-2.7,.76,.39,1.00],[1.75,.78,.40,1.02],[2.85,.85,.30,.66],[3.60,1.02,.08,.06]],'#a23b32'),Q([[-3.4,1.42,.16,.66],[-2.7,1.48,.24,1.01],[1.75,1.49,.24,1.03],[2.85,1.48,.15,.70],[3.60,1.20,.06,.06]],col)];
+function ship(tanker){let c=tanker?'#e09239':'#206dba';return {n:tanker?'Petrol tankeri':'Gemi',c,env:'water',z:1.55,st:shipHull(c),parts:()=>[P('Köprü ve baca',B(-2.25,2.10,0,1.5,1.08,1.58,white),B(-2.25,2.69,0,1.65,.19,1.84,white),...pair(s=>[B(-2.25,2.35,s*.795,1.19,.32,.045,glass)]),B(-1.48,2.35,0,.045,.32,1.45,glass),B(-2.83,2.79,0,.62,.21,.61,dark),C('y',-2.83,3.11,0,.23,.53,dark),beam([-2.0,2.79,0],[-2.0,3.49,0],.05,silver),beam([-2.0,3.40,-.4],[-2.0,3.40,.4],.045,silver)),tanker?P('Petrol güvertesi ve boru hattı',B(.69,1.80,0,3.92,.28,1.70,'#b8b9b4'),...[-.76,.40,1.56].map(x=>[C('y',x,2.0,0,.40,.21,silver),C('y',x,2.15,0,.12,.13,red)]),beam([-1.28,2.02,.56],[2.53,2.02,.56],.075,red),beam([-1.28,2.02,-.56],[2.53,2.02,-.56],.075,red),...[-.76,.40,1.56].map(x=>beam([x,2.02,-.56],[x,2.02,.56],.055,silver))):P('Yük konteynerleri',...[-.76,.70,2.06].map((x,i)=>[B(x,2.0,0,1.24,.69,1.62,[red,yellow,'#35a57a'][i]),...pair(s=>Array.from({length:6},(_,j)=>B(x-.52+j*.21,2.0,s*.82,.035,.62,.045,dark)))])),P('Pervane ve dümen',beam([-3.2,.85,0],[-4.0,.85,0],.14,silver),C('x',-3.92,.85,0,.19,.20,silver),B(-3.95,.85,0,.10,.98,.18,'#d5a72b'),B(-3.95,.85,0,.10,.18,.98,'#d5a72b'),beam([-3.42,1.17,0],[-4.24,1.17,0],.09,dark),B(-4.24,.87,0,.39,.70,.13,dark))]}}
+const subCol='#e5ae28';const subR=[[-3.40,1.15,.045,.045],[-2.76,1.15,.40,.40],[-2.1,1.15,.78,.78],[1.94,1.15,.84,.84],[2.65,1.15,.68,.68],[3.15,1.15,.38,.38],[3.39,1.15,.045,.045]];
+V.push({n:'Denizaltı',c:subCol,env:'water',z:1.45,st:[L(subR,subCol),...pair(s=>[-1.65,-.65,.38,1.40].flatMap(x=>[C('z',x,1.30,s*.78,.24,.13,silver),C('z',x,1.30,s*.855,.177,.045,glass),C('z',x-.045,1.36,s*.883,.055,.017,'#8ecbe9')]))],parts:()=>[P('Kule ve büyük periskop',Q([[-.82,2.03,.40,.32],[-.50,2.13,.57,.47],[.52,2.13,.57,.47],[.80,2.02,.42,.32]],subCol),C('y',.27,2.78,0,.25,.23,dark),beam([.27,2.66,0],[.27,3.78,0],.15,silver),E(.27,3.78,0,.18,.18,.18,silver),beam([.27,3.78,0],[.86,3.78,0],.15,silver),C('x',.88,3.78,0,.14,.08,glass)),P('Kuyruk dümenleri',beam([-2.40,1.15,0],[-3.30,1.15,0],.18,subCol),B(-2.65,1.15,0,.77,1.83,.18,subCol),B(-2.65,1.15,0,.77,.18,1.92,subCol)),P('Pervane ve mili',beam([-3.07,1.15,0],[-3.85,1.15,0],.17,silver),C('x',-3.77,1.15,0,.24,.24,silver),B(-3.79,1.15,0,.12,1.23,.24,'#b88024'),B(-3.79,1.15,0,.12,.24,1.23,'#b88024')),P('Yan dalış kanatları',beam([.8,1.22,-1.45],[.8,1.22,1.45],.10,silver),B(.8,1.22,0,.78,.15,2.88,subCol))]},ship(false));
+function cycle(kind){const motor=kind==='Motosiklet',scoot=kind==='Scooter',c=motor?red:scoot?'#26a69a':'#2586d9',r=scoot?.37:.72,front=[1.40,r,0],rear=[-1.40,r,0],head=[.94,scoot?1.38:1.94,0],seat=[-.65,scoot?.74:1.87,0],crank=[-.13,r+.32,0];return {n:kind,c,env:'road',z:1,st:scoot?[B(-.32,.56,0,1.94,.20,.42,c),beam([.61,.58,0],head,.13,c),beam([-.99,.56,0],rear,.10,c)]:[beam(rear,seat,.10,c),beam(seat,head,.105,c),beam(head,crank,.12,c),beam(crank,rear,.10,c),beam(seat,crank,.10,c),...(motor?[E(-.05,1.13,0,.45,.40,.32,dark),E(.23,1.67,0,.66,.34,.38,c),beam([-1.25,.82,.36],[.35,.93,.36],.10,silver)]:[])],parts:()=>[P('Ön tekerlek ve maşa',wheel(...front,r,motor?.34:scoot?.20:.15,!motor&&!scoot),pair(s=>beam([front[0],front[1],s*.15],[head[0],head[1],s*.13],.065,silver))),P('Arka tekerlek ve bağlantı',wheel(...rear,r,motor?.37:scoot?.20:.15,!motor&&!scoot),beam([rear[0],rear[1],-.22],[rear[0],rear[1],.22],.09,silver)),P('Gidon ve direksiyon mili',beam(head,[head[0]-.05,scoot?2.42:2.35,0],.085,silver),beam([head[0]-.05,scoot?2.42:2.35,-.47],[head[0]-.05,scoot?2.42:2.35,.47],.075,dark),...(motor?[E(1.05,1.99,0,.16,.19,.22,'#fff4ba')]:[])),...(scoot?[]:[P(motor?'Sele':'Sele ve pedal',beam(seat,[seat[0],seat[1]+.20,0],.08,silver),E(seat[0]-.12,seat[1]+.23,0,motor?.51:.31,.12,motor?.28:.22,dark),...(!motor?[C('z',...crank,.21,.30,silver),...pair(s=>[beam([crank[0],crank[1],s*.23],[crank[0]+s*.22,crank[1]+s*.22,s*.23],.045,silver),B(crank[0]+s*.22,crank[1]+s*.22,s*.36,.24,.08,.31,dark)])]:[]))]) ]}}
+// Road fuel tanker: cylindrical tank, saddles, rear discharge equipment and three axles.
+const fuel='#e08b24';
+V.push(cycle('Bisiklet'),cycle('Motosiklet'),cycle('Scooter'),{n:'Petrol tankeri',c:fuel,env:'road',z:1.38,
+ st:[...chassis(6.3),B(-.70,1.00,0,4.25,.28,1.40,dark)],parts:()=>[
+ P('Sürücü kabini',cab(2.14,1.80,1.64,1.64,1.83,white),B(2.97,1.18,0,.12,.36,1.58,dark),...lamps(3.02,1.18,.65),pair(t=>[beam([2.67,2.0,t*.84],[2.67,2.0,t*1.10],.055,dark),B(2.67,2.0,t*1.12,.15,.27,.12,dark)])),
+ P('Yakıt tankı',L([[-2.94,1.95,.10,.10],[-2.84,1.95,.57,.62],[-2.57,1.95,.83,.90],[.65,1.95,.83,.90],[.91,1.95,.57,.62],[1.01,1.95,.10,.10]],silver),...[-2.25,-.85,.35].map(x=>[C('x',x,1.95,0,.855,.10,fuel),B(x,1.14,0,.31,.25,1.32,dark)]),...[-1.9,-.4].map(x=>[C('y',x,2.80,0,.23,.12,dark),C('y',x,2.88,0,.19,.08,silver)]),pair(t=>B(-.98,1.95,t*.905,2.75,.17,.055,fuel))),
+ P('Arka merdiven ve boşaltma ünitesi',pair(t=>beam([-2.92,1.03,t*.28],[-2.63,2.77,t*.28],.045,silver)),...Array.from({length:7},(_,i)=>beam([-2.92+i*.045,1.13+i*.25,-.28],[-2.92+i*.045,1.13+i*.25,.28],.04,silver)),B(-2.75,1.06,0,.40,.25,1.45,dark),beam([-2.65,1.17,0],[-3.03,1.17,0],.105,silver),C('x',-3.04,1.17,0,.14,.12,red),...tailLamps(-3.10,.91,.63)),
+ axle(2.12,.57,.94,.43),P('Arka çift aks',...[-1.28,-2.30].map(x=>axle(x,.57,.94,.43).s))]});
+// Rear-loading refuse truck: closed compactor, rear hopper, and hydraulic bin lifter.
+const refuse='#36934d',refuseDark='#27663c';
+V.push({n:'Çöp kamyonu',c:refuse,env:'road',z:1.35,
+ st:[...chassis(6.1),B(-.65,.99,0,4.15,.27,1.45,dark),B(-2.85,.85,0,.25,.27,1.85,silver)],
+ parts:()=>[
+ P('Sürücü kabini',cab(2.03,1.80,1.70,1.65,1.83,white),B(2.90,1.18,0,.13,.36,1.57,dark),...lamps(2.95,1.18,.66),pair(t=>[beam([2.6,1.99,t*.86],[2.6,1.99,t*1.1],.055,dark),B(2.6,1.99,t*1.12,.15,.27,.12,dark)])),
+ P('Sıkıştırma kasası',Q([[-2.25,1.94,.86,.91],[-1.95,1.98,.96,.98],[.72,1.98,.96,.98],[1.03,1.94,.84,.91]],refuse),B(-.62,1.13,0,3.30,.22,1.74,refuseDark),pair(t=>[B(-.58,1.62,t*.96,2.98,.13,.10,refuseDark),B(-.58,2.24,t*.96,2.75,.10,.09,'#86c76c'),...[-1.6,-.7,.2].map(x=>B(x,1.93,t*.97,.12,.85,.08,refuseDark))])),
+ P('Arka yükleme haznesi',B(-2.48,1.98,0,.55,1.63,1.86,refuseDark),B(-2.83,1.33,0,.54,.25,1.82,silver),B(-2.77,1.64,0,.10,.43,1.48,dark),pair(t=>[B(-2.82,1.51,t*.85,.59,.64,.14,refuse),beam([-2.10,2.56,t*.77],[-2.85,1.35,t*.77],.10,silver),B(-3.10,1.10,t*.65,.12,.20,.29,red)]),beam([-2.99,1.25,-.76],[-2.99,1.25,.76],.09,silver)),
+ axle(2.02,.57,.94,.43),P('Arka çift aks',...[-1.13,-2.17].map(x=>axle(x,.57,.94,.43).s))]});
+// All-terrain telescopic crane: multi-axle carrier, slewing platform, nested boom.
+const crane='#eab72d';
+V.push({n:'Teleskobik vinç',c:crane,env:'road',z:1.75,
+ st:[...chassis(6.8),B(0,1.02,0,6.45,.30,1.70,crane)],
+ parts:()=>[
+ P('Sürüş kabini',cab(2.55,1.72,1.46,1.22,1.85,crane),B(3.28,1.24,0,.12,.28,1.64,dark),...lamps(3.34,1.28,.68)),
+ P('Döner kule ve operatör kabini',C('y',-.72,1.27,0,.82,.32,dark),B(-.93,1.60,0,2.42,.52,1.62,crane),cab(-.10,2.16,1.05,1.09,.78,crane),B(-1.94,1.89,0,.78,.72,1.60,'#8b9399'),C('z',-.98,1.92,0,.29,.74,dark)),
+ P('Teleskopik bom ve kanca',rectBeam([-.98,1.92,0],[.75,3.37,0],0.68,0.61,crane),rectBeam([.48,3.15,0],[2.26,4.64,0],0.50,0.45,'#b7c4ce'),rectBeam([2.00,4.42,0],[3.73,5.87,0],0.34,0.31,crane),rectBeam([3.49,5.67,0],[4.35,6.38,0],0.24,0.22,silver),C('z',4.35,6.38,0,.18,.30,dark),beam([4.35,6.36,0],[4.35,4.52,0],.035,dark),B(4.35,4.48,0,.34,.27,.30,red),beam([4.35,4.41,0],[4.35,4.12,0],.08,dark),E(4.46,4.12,0,.16,.13,.08,dark),beam([-.55,1.42,0],[.25,2.95,0],.17,silver)),
+ P('Denge ayakları',...[-2.20,1.10].flatMap(x=>pair(t=>[B(x,1.00,t*.69,.40,.26,.55,dark),B(x,1.00,t*1.30,.32,.20,1.18,crane),beam([x,1.03,t*1.84],[x,.20,t*1.84],.12,silver),B(x,.12,t*1.84,.53,.16,.53,dark)]))),
+ P('Ön aks takımı',...[2.45,1.25].map(x=>axle(x,.58,.96,.43).s)),P('Arka aks takımı',...[-1.25,-2.45].map(x=>axle(x,.58,.96,.43).s))]});
+
+// Five new assembly vehicles, with attached structural supports and distinct silhouettes.
+const rv='#e8dfc8', dozer='#e9b52b', loader='#f2b52a', roll='#f0bd31', fork='#ec8b29';
+V.push({n:'Karavan',c:'#4e9d9b',env:'road',z:1.28,
+ st:[...chassis(5.7),B(-.4,1.02,0,4.65,.32,1.82,rv)],parts:()=>[
+ P('Sürücü kabini',cab(1.95,1.82,1.64,1.64,1.83,rv),B(2.76,1.22,0,.12,.28,1.62,dark),...lamps(2.83,1.28,.65)),
+ P('Yaşam bölümü',Q([[-2.75,2.02,.98,.96],[-2.57,2.07,1.05,1.02],[1.11,2.07,1.05,1.02],[1.36,2.01,.98,.96]],rv),pair(t=>[B(-1.48,2.33,t*1.025,1.15,.58,.045,glass),B(-.02,2.33,t*1.025,.75,.58,.045,glass),B(-.62,1.47,t*1.025,3.6,.20,.045,'#4e9d9b')]),B(-2.76,2.35,0,.04,.57,1.23,glass),...tailLamps(-2.79,1.22,.70),B(.70,1.77,1.035,.62,1.22,.045,'#c2bcae'),B(.70,2.07,1.064,.43,.40,.025,glass),B(.93,1.62,1.07,.10,.045,.035,dark)),
+ P('Tavan kliması',B(-.7,3.17,0,1.05,.25,.81,white),B(-.7,3.32,0,.83,.08,.58,silver),...Array.from({length:6},(_,i)=>B(-1.06+i*.14,3.365,0,.045,.025,.51,dark))),axle(1.92,.57,.94,.40),axle(-1.82,.57,.94,.40)]});
+function dozerTrack(s){const z=s*1.03;return P('Palet takımı',B(0,.40,z,2.88,.76,.66,rubber),C('z',-1.44,.40,z,.38,.66,rubber),C('z',1.44,.40,z,.38,.66,rubber),B(0,.45,z,2.84,.36,.69,dark),...[-1.44,-.87,-.29,.29,.87,1.44].map(x=>C('z',x,.40,z,.27,.74,silver)),...Array.from({length:13},(_,i)=>B(-1.5+i*.25,.79,z,.16,.065,.72,dark)),B(0,.83,s*.77,2.6,.23,.48,dozer));}
+const dozerBase=col=>[B(0,.83,0,3.24,.50,1.65,dark),B(-.13,1.16,0,3.15,.37,1.72,col)];
+const dozerCab=col=>P('Operatör kabini',cab(-.73,2.05,1.45,1.55,1.49,col),B(-.73,2.87,0,1.59,.13,1.63,col),B(-.73,1.27,0,1.53,.14,1.60,dark));
+const dozerEngine=col=>P('Motor kaputu',B(.91,1.68,0,1.65,.88,1.42,col),B(1.75,1.69,0,.065,.64,1.19,dark),...Array.from({length:7},(_,i)=>B(1.79,1.44+i*.075,0,.03,.028,1.10,silver)),C('y',.55,2.37,.40,.075,.65,dark),...lamps(1.79,2.02,.49));
+V.push({n:'Bulldozer',c:dozer,env:'road',z:1.28,st:dozerBase(dozer),parts:()=>[dozerCab(dozer),dozerEngine(dozer),dozerTrack(-1),dozerTrack(1),P('İtme bıçağı ve hidrolikler',pair(t=>[rectBeam([-.60,.94,t*1.10],[2.38,.76,t*1.10],.21,.23,dozer),beam([1.02,1.91,t*.60],[2.43,1.00,t*.83],.11,silver),beam([1.02,1.91,t*.60],[1.68,1.48,t*.72],.16,dark)]),B(2.51,.88,0,.23,1.34,2.78,dozer),B(2.64,.23,0,.32,.19,2.85,silver),B(2.40,1.53,0,.30,.15,2.80,dozer),pair(t=>B(2.47,.87,t*1.35,.40,1.23,.12,dozer)))]});
+V.push({n:'Kepçeli dozer',c:loader,env:'road',z:1.35,st:dozerBase(loader),parts:()=>[dozerCab(loader),dozerEngine(loader),dozerTrack(-1),dozerTrack(1),P('Yükleyici kolları',pair(t=>[rectBeam([-.45,1.95,t*.78],[2.25,1.00,t*.91],.24,.29,loader),beam([-.10,1.18,t*.72],[1.61,1.24,t*.86],.12,silver),beam([-.10,1.18,t*.72],[.82,1.22,t*.80],.16,dark)]),beam([2.25,1,-.91],[2.25,1,.91],.13,dark)),P('Kepçe kovası',B(2.65,.49,0,1.14,.16,2.62,dark),B(2.12,.93,0,.16,.94,2.62,dark),pair(t=>B(2.65,.89,t*1.25,1.14,.90,.12,dark)),B(3.24,.48,0,.19,.16,2.68,silver),...Array.from({length:7},(_,i)=>B(3.39,.46,-1.08+i*.36,.24,.13,.18,silver)))]});
+V.push({n:'Asfalt silindiri',c:roll,env:'road',z:1.2,st:[B(-.55,1.04,0,2.95,.44,1.49,roll),B(1.16,.94,0,1.30,.32,1.45,roll),C('y',.37,.94,0,.33,.32,dark)],parts:()=>[
+ P('Motor gövdesi',B(-1.16,1.56,0,1.54,.78,1.47,roll),B(-1.95,1.56,0,.07,.55,1.24,dark),...Array.from({length:6},(_,i)=>B(-2,1.33+i*.085,0,.025,.03,1.15,silver)),C('y',-.94,2.16,.35,.07,.64,dark)),
+ P('Operatör kabini',cab(.06,2.02,1.27,1.48,1.49,roll),B(.06,2.80,0,1.39,.12,1.61,roll)),axle(-1.29,.68,.89,.47),
+ P('Çelik silindir ve çatal',C('z',1.87,.69,0,.69,1.67,silver),pair(t=>[C('z',1.87,.69,t*.87,.28,.11,dark),rectBeam([.74,1.02,t*.82],[1.87,.69,t*.92],.23,.22,roll),B(1.87,.69,t*.94,.35,.32,.12,roll)]),B(1.10,1.05,0,.25,.23,1.8,roll))]});
+V.push({n:'Forklift',c:fork,env:'road',z:1.25,st:[B(-.19,.69,0,2.64,.42,1.38,dark),Q([[-1.62,1.14,.39,.67],[-1.38,1.22,.51,.75],[-.55,1.22,.51,.75],[-.42,1.10,.37,.68]],fork)],parts:()=>[
+ P('Kabin ve koruyucu tavan',B(-.12,.98,0,1.05,.19,1.26,dark),pair(t=>[rectBeam([-.65,1.01,t*.57],[-.65,2.76,t*.57],.13,.13,dark),rectBeam([.52,1.01,t*.57],[.52,2.76,t*.57],.13,.13,dark)]),B(-.07,2.79,0,1.46,.14,1.43,dark),B(-.31,1.27,0,.52,.17,.48,dark),B(-.56,1.51,0,.14,.49,.48,dark),B(.35,1.36,0,.26,.32,.62,fork)),
+ P('Kaldırma direği',pair(t=>[B(.99,1.69,t*.45,.18,2.58,.19,dark),B(1.16,1.69,t*.31,.12,2.39,.12,silver)]),B(1.02,2.95,0,.25,.16,1.06,dark),B(1.02,.44,0,.25,.18,1.06,dark),C('y',1.03,1.65,0,.11,2.19,silver),B(.72,.79,0,.58,.28,.88,fork)),
+ P('Yük çatalları',B(1.25,.66,0,.16,.65,1.03,dark),pair(t=>[B(1.38,.49,t*.34,.15,.65,.16,dark),B(2.09,.19,t*.34,1.57,.15,.16,silver)])),axle(.57,.48,.72,.34),axle(-1.08,.39,.70,.29)]});
+
+// Additional distinct body types, before color variants.
+const standardAmb={n:'Ambulans',c:white,env:'road',z:1.18,st:[...chassis(5.2),B(-.1,.98,0,4.9,.30,1.72,white)],parts:()=>[
+ P('Hasta ve sürücü kabini',Q([[-2.48,1.84,.88,.86],[-2.30,1.92,.96,.94],[1.20,1.92,.96,.94],[1.75,1.76,.80,.91],[2.48,1.42,.48,.83]],white),pair(t=>[B(-.9,2.06,t*.95,1.46,.45,.04,glass),B(1.05,2.00,t*.95,.62,.46,.04,glass),B(-.52,1.39,t*.95,3.50,.16,.04,red),B(-.77,2.13,t*.98,.42,.12,.04,red),B(-.77,2.13,t*.98,.12,.42,.04,red)]),B(1.78,2.20,0,.12,.50,1.42,glass),B(-2.49,2.00,0,.04,.58,1.40,glass),...lamps(2.50,1.40,.65),...tailLamps(-2.53,1.40,.65)),
+ P('Siren',B(.90,2.91,0,.57,.09,1.10,dark),B(.90,3.01,.27,.50,.16,.49,red),B(.90,3.01,-.27,.50,.16,.49,'#1976ff')),axle(1.62,.55,.91,.42),axle(-1.63,.55,.91,.42)]};
+const articulated={n:'Tır',c:'#285da9',env:'road',z:1.7,st:[B(2.25,.78,0,3.9,.32,1.48,dark),B(4.10,.72,0,.22,.30,1.86,silver),B(.50,1.02,0,.82,.20,1.35,dark)],parts:()=>[
+ P('Çekici kabini',cab(3.17,1.98,1.72,2.01,1.88,'#285da9'),B(4.02,1.21,0,.10,.38,1.56,dark),...lamps(4.10,1.22,.66)),P('Dorse',B(-2.03,1.02,0,5.35,.36,1.85,dark),B(-2.03,2.20,0,5.35,2.04,1.94,'#dbe6ef'),B(-2.03,3.24,0,5.39,.12,2.0,silver),pair(t=>B(-2.03,1.47,t*.98,5.20,.16,.04,'#285da9')),...tailLamps(-4.75,1.00,.69)),axle(3.22,.56,.96,.42),axle(1.19,.56,.96,.42),P('Dorse üçlü aks',...[-1.9,-2.91,-3.92].map(x=>axle(x,.56,.96,.42).s))]};
+const camper={n:'Karavan',c:'#58b5a8',env:'road',z:1.25,st:[...chassis(4.7),Q([[-2.40,1.39,.53,.90],[-2.16,1.43,.59,.95],[2.13,1.43,.59,.95],[2.42,1.39,.53,.90]],'#58b5a8')],parts:()=>[
+ P('Klasik minibüs kabini',Q([[-2.35,2.10,.54,.87],[-2.15,2.12,.59,.91],[1.99,2.12,.59,.91],[2.35,2.10,.54,.87]],white),pair(t=>[-1.55,-.53,.48,1.49].map(x=>B(x,2.13,t*.92,.79,.48,.045,glass))),B(2.36,2.15,0,.04,.46,1.45,glass),B(-2.36,2.15,0,.04,.46,1.45,glass),B(2.40,2.13,0,.05,.50,.065,white)),P('Far ve tampon',pair(t=>C('x',2.44,1.46,t*.58,.22,.11,'#fff4ba')),B(2.47,.91,0,.15,.20,1.83,white)),P('Açılır karavan tavanı',B(-.3,2.78,0,2.95,.19,1.52,white),B(-.3,2.94,0,2.78,.19,1.42,'#58b5a8')),axle(1.47,.51,.88,.36),axle(-1.48,.51,.88,.36)]};
+function modernTrain(c,electric){return {n:'Tren',c,env:'rail',z:1.5,st:[B(0,.78,0,6.65,.36,1.50,dark),B(3.25,.79,0,.27,.37,1.54,dark)],parts:()=>[
+ P('Lokomotif gövdesi',Q([[-3.24,1.76,.77,.85],[-2.9,1.93,.94,.89],[2.48,1.93,.94,.89],[3.25,1.68,.65,.80]],c),pair(t=>[B(1.97,2.23,t*.90,.71,.45,.045,glass),B(-2.05,2.17,t*.90,.67,.42,.045,glass),B(0,1.45,t*.90,5.8,.18,.05,white)]),B(3.27,1.89,0,.05,.55,1.30,glass),...lamps(3.31,1.27,.58)),electric?P('Pantograf',B(0,2.91,0,1.45,.20,.68,dark),pair(t=>[beam([-.55,3,t*.20],[.32,3.62,t*.20],.07,silver),beam([.32,3.62,t*.20],[-.35,4.08,t*.20],.07,silver)]),beam([-.35,4.08,-.55],[-.35,4.08,.55],.06,dark)):P('Dizel soğutma ve egzoz',B(-.6,2.89,0,2.0,.20,1.32,silver),...Array.from({length:8},(_,i)=>B(-1.45+i*.24,3.01,0,.06,.04,1.10,dark)),C('y',-1.85,3.05,0,.15,.35,dark)),P('Ön boji',...[1.55,2.50].map(x=>trainAxle(x,.45,.75,.25,.47)),pair(s=>beam([1.22,.40,s*.86],[2.83,.40,s*.86],.04,'#c1c8cf'))),P('Arka boji',...[-1.55,-2.50].map(x=>trainAxle(x,.45,.75,.25,.47)),pair(s=>beam([-1.22,.40,s*.86],[-2.83,.40,s*.86],.04,'#c1c8cf')))]}}
+V.push(standardAmb,articulated,camper,modernTrain('#b8383c',false),modernTrain('#427dbb',true));
+for(const d of V){if(!['Polis','İtfaiye','Ambulans','Çekici'].includes(d.n)||d===standardAmb)continue;const old=d.parts;d.parts=()=>{const pp=old();const cab=pp[0];const ss=cab.s.splice(-3);pp.splice(1,0,P('Siren',ss));return pp;};}
+// Recolor painted body shapes only, not glazing, wheels, lamps or siren colors.
+const baseModels=V.slice();const paintColors=['#e24e45','#2b85d9','#39a765','#ffbb35','#8d62c6','#f58a39','#29b2b5','#d95c91'];
+const protectedNames=/Siren|far|lamba|tekerlek|aks|boji|palet|pervane/i;
+function paintVariant(d,col,idx){const tint=shape=>{const copy=shape.slice();if(shape[3]===(d.n==='Deniz uçağı'?yellow:d.c))copy[3]=col;return copy;};return {...d,c:col,variant:idx,st:d.st.map(tint),parts:()=>d.parts().map(p=>({...p,s:/Siren|far|lamba/i.test(p.n)?p.s:p.s.map(tint)}))};}
+for(let i=0;V.length<100;i++){const d=baseModels[i%baseModels.length];if(['Polis','İtfaiye','Ambulans'].includes(d.n))continue;let col=paintColors[(Math.floor(i/baseModels.length)*3+i%baseModels.length)%paintColors.length];if(col===d.c)col=paintColors[(paintColors.indexOf(col)+1)%paintColors.length];V.push(paintVariant(d,col,Math.floor(i/baseModels.length)+1));}
+// Continuous closed geometry. Rounded cross section and tapered sections share actual vertices.
+function loft(rings,exp=1){const v=[],idx=[],N=40;for(const [x,y,h,w] of rings)for(let j=0;j<N;j++){const a=j*2*Math.PI/N,sy=Math.sin(a),cz=Math.cos(a);v.push(x,y+h*Math.sign(sy)*Math.pow(Math.abs(sy),exp),w*Math.sign(cz)*Math.pow(Math.abs(cz),exp));}for(let i=0;i<rings.length-1;i++)for(let j=0;j<N;j++){let a=i*N+j,b=i*N+(j+1)%N,c=a+N,d=b+N;idx.push(a,c,b,b,c,d)}for(let j=1;j<N-1;j++){idx.push(0,j,j+1);let a=(rings.length-1)*N;idx.push(a,a+j+1,a+j)}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));g.setIndex(idx);g.computeVertexNormals();return g;}
+function plate(d,axis){const points=d.slice(0,-1),th=d[d.length-1],v=[],idx=[];for(const sign of [-1,1])for(const p of points){const a=p.slice();a[axis]+=sign*th/2;v.push(...a)}const n=points.length;for(let j=1;j<n-1;j++)idx.push(0,j+1,j,n,n+j,n+j+1);for(let j=0;j<n;j++){let k=(j+1)%n;idx.push(j,k,j+n,k,k+n,j+n)}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));g.setIndex(idx);g.computeVertexNormals();return g;}
+function skinGeo(d){const [rings,x0,x1,a0,a1,exp=1]=d,v=[],idx=[],N=24;for(let i=0;i<=N;i++){let x=x0+(x1-x0)*i/N,j=0;while(j<rings.length-2&&rings[j+1][0]<x)j++;let a=rings[j],b=rings[j+1],t=(x-a[0])/(b[0]-a[0]),y=a[1]+t*(b[1]-a[1]),h=a[2]+t*(b[2]-a[2]),w=a[3]+t*(b[3]-a[3]);for(let z=0;z<=N;z++){let q=a0+(a1-a0)*z/N;const sn=Math.sin(q),cs=Math.cos(q);v.push(x,y+(h+.024)*Math.sign(sn)*Math.pow(Math.abs(sn),exp),(w+.024)*Math.sign(cs)*Math.pow(Math.abs(cs),exp));}}for(let i=0;i<N;i++)for(let j=0;j<N;j++){let a=i*(N+1)+j,b=a+1,c=a+N+1;idx.push(a,c,b,b,c,c+1)}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));g.setIndex(idx);g.computeVertexNormals();return g;}
+function geo(k,d){if(k==='skin')return skinGeo(d);if(k==='loft'||k==='shell')return loft(d,k==='shell'?.24:1);if(k==='wing'||k==='poly')return plate(d,k==='wing'?1:2);if(k==='torus')return new THREE.TorusGeometry(d[0],d[1],12,40);if(k==='b')return rbox(...d);if(k==='s')return new THREE.SphereGeometry(d[0],28,20);if(k==='rectbeam')return new THREE.BoxGeometry(d[6],new THREE.Vector3(...d.slice(0,3)).distanceTo(new THREE.Vector3(...d.slice(3,6))),d[7]);if(k==='beam')return new THREE.CylinderGeometry(d[6],d[6],new THREE.Vector3(...d.slice(0,3)).distanceTo(new THREE.Vector3(...d.slice(3,6))),16);const [a,b,h]=d;const g=new THREE.CylinderGeometry(a,b,h,32);if(k==='x')g.rotateZ(-R_);if(k==='z')g.rotateX(R_);return g;}
+function grp(sh){const g=new THREE.Group();for(const [k,d,p,c,r,scale] of sh){const m=new THREE.Mesh(geo(k,d),new THREE.MeshStandardMaterial({roughness:.6,metalness:.12,color:c,side:(['loft','shell','wing','poly','skin'].includes(k)?THREE.DoubleSide:THREE.FrontSide)}));m.position.set(...p);if(k==='beam'||k==='rectbeam'){const a=new THREE.Vector3(...d.slice(0,3)),b=new THREE.Vector3(...d.slice(3,6));m.position.copy(a).add(b).multiplyScalar(.5);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),b.sub(a).normalize());}else if(r)m.rotation.set(...(Array.isArray(r)?r:[0,0,r]));if(scale)m.scale.set(...scale);g.add(m)}return g;}
+function rotorSpec(d,pt){const n=d.n,p=pt.n;
+ if(n==='Helikopter'&&p==='Ana rotor')return {pivot:[0,3.18,0],axis:'y',speed:11,ids:[1,2]};
+ if(n==='Helikopter'&&p==='Kuyruk ve pervane')return {pivot:[-3.75,2.32,.29],axis:'z',speed:19,ids:[pt.s.length-2,pt.s.length-1]};
+ if(n==='Deniz uçağı'&&p==='Pervane')return {pivot:[3.04,2.02,0],axis:'x',speed:16,ids:[1,2]};
+ if(n==='Denizaltı'&&p==='Pervane ve mili')return {pivot:[-3.79,1.15,0],axis:'x',speed:12,ids:[2,3]};
+ if(n==='Gemi'&&p==='Pervane ve dümen')return {pivot:[-3.95,.85,0],axis:'x',speed:10,ids:[2,3]};
+ return null;
+}
+function assemblies(d){return d.parts().map(pt=>{const g=grp(pt.s);const box=new THREE.Box3().setFromObject(g),h=box.getCenter(new THREE.Vector3());const spec=rotorSpec(d,pt);let rotor=null;
+ if(spec){const blades=spec.ids.map(i=>g.children[i]).filter(Boolean);const pivot=new THREE.Group();pivot.position.set(...spec.pivot);for(const m of blades){m.position.sub(pivot.position);pivot.add(m)}g.add(pivot);rotor={node:pivot,axis:spec.axis,speed:spec.speed};}
+ const wheels=[];const raw=g.children.slice();const tires=pt.s.map((a,i)=>({a,i})).filter(({a})=>(a[0]==='z'||a[0]==='torus')&&a[3]===rubber&&a[1][0]>.30&&!/Palet/.test(pt.n));
+ for(const {a,i} of tires){const center=new THREE.Vector3(...a[2]),r=a[0]==='torus'?a[1][0]+a[1][1]:a[1][0];const pivot=new THREE.Group();pivot.position.copy(center);const members=raw.filter((m,j)=>{if(!m.isMesh||m.parent!==g)return false;const sh=pt.s[j];if(!sh)return false;const dist=m.position.clone().sub(center);return j===i||((sh[0]==='z'||sh[0]==='torus')&&Math.abs(dist.x)<.025&&Math.abs(dist.y)<.025&&Math.abs(dist.z)<.06)||(sh[0]==='beam'&&Math.abs(dist.z)<.035&&Math.hypot(dist.x,dist.y)<r*.65&&Math.abs(sh[1][2]-sh[1][5])<.025)||((sh[0]==='z')&&Math.abs(dist.z)<.06&&Math.hypot(dist.x,dist.y)<r*.55&&sh[1][0]<r*.2);});for(const m of members){m.position.sub(center);pivot.add(m)}g.add(pivot);wheels.push({node:pivot,r});}
+ g.children.forEach(m=>m.position.sub(h));return {g,h,name:pt.n,rest:Math.max(.15,h.y-box.min.y),rotor,wheels};});}
+
+function rbox(w,h,d){const mn=Math.min(w,h,d);if(mn<.07)return new THREE.BoxGeometry(w,h,d);const r=Math.min(.08,mn*.26),g=new THREE.BoxGeometry(w,h,d,3,3,3),p=g.attributes.position,v=new THREE.Vector3(),c=new THREE.Vector3(),hx=w/2-r,hy=h/2-r,hz=d/2-r;
+for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i);c.set(Math.max(-hx,Math.min(hx,v.x)),Math.max(-hy,Math.min(hy,v.y)),Math.max(-hz,Math.min(hz,v.z)));const n=v.clone().sub(c);if(n.lengthSq()>1e-9){n.normalize().multiplyScalar(r);v.copy(c).add(n);p.setXYZ(i,v.x,v.y,v.z)}}g.computeVertexNormals();return g}
+const NAMES=['Kamyon','Mikser','Kepçe','Pençeli','Beton Kırıcı','Kepçeli dozer','Asfalt silindiri','Forklift','Çekici'];
+const VB=NAMES.map(n=>V.find(d=>d.n==n&&!d.variant));
+const EM={'Kamyon':'🚚','Mikser':'🧱','Kepçe':'🚜','Vinç':'🏗️','Pençeli':'🦀','Beton Kırıcı':'🔨','Teleskobik vinç':'🪝','Bulldozer':'🚧','Kepçeli dozer':'🚜','Asfalt silindiri':'🛣️','Forklift':'📦','Çekici':'🛻'};
+function recolor(o,c){const old=o.userData.cur,nw=new THREE.Color(c).getHex();o.traverse(m=>{if(m.isMesh&&m.material.color.getHex()===old)m.material.color.setHex(nw)});o.userData.cur=nw}
+const RG={'Kamyon':[['Damper',[-2.4,1,0],'dmp']],'Mikser':[['Tambur',[0,2.17,0],'drum']],'Kepçe':[['Yükleyici kolu',[-.2,1.4,0],'arm'],['Kova',[2.4,.7,0],'bkt','arm']],'Vinç':[['Teleskop',[-1,1.7,0],'boom']],'Pençeli':[['Bom ve',[.3,1.6,0],'arm'],['Pençe',[3.6,1.4,0],'bkt','arm']],'Beton Kırıcı':[['Bom ve',[.3,1.6,0],'arm'],['Beton kırıcı',null,'ham','arm']],'Teleskobik vinç':[['Teleskop',[-1,1.4,0],'boom']],'Bulldozer':[['İtme',[.2,.6,0],'blade']],'Kepçeli dozer':[['Yükleyici kolları',[-.3,1.4,0],'arm'],['Kepçe kovası',[2.1,.8,0],'bkt','arm']],'Forklift':[['Yük çatalları',null,'fork']],'Çekici':[['Çekici platformu',[-2.4,1,0],'plat']]};
+function rig(o,m,name,A){const st={pv:{},flag:{},carry:0,ld:null,mix:400};o.userData.st=st;
+if(name=='Mikser'){const a=A.find(x=>x.name=='Tambur');if(a){const hop=a.g.children[7];if(hop){hop.position.add(a.h);m.add(hop)}
+while(a.g.children.length)a.g.remove(a.g.children[0]);
+const PR=[[-2.45,0],[-2.4,.33],[-1.85,.77],[-.9,.91],[.07,.62],[.42,.34],[.47,0]],Rf=x=>{for(let i=0;i<PR.length-1;i++){const[x0,r0]=PR[i],[x1,r1]=PR[i+1];if(x<=x1){const t=(x-x0)/(x1-x0||1);return r0+(r1-r0)*t*t*(3-2*t)}}return 0},AX=new THREE.Vector3(0,2.17,0).sub(a.h);
+const pts=[];for(let i=0;i<=40;i++){const x=-2.45+2.92*i/40;pts.push(new THREE.Vector2(Rf(x),x))}
+const lg=new THREE.LatheGeometry(pts,32);lg.rotateZ(-Math.PI/2);
+const mk=(geo,c)=>{const q=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:c,roughness:.6,metalness:.12,side:THREE.DoubleSide}));q.position.copy(AX);a.g.add(q);return q};
+mk(lg,'#aebbc5');[-1.78,-1.12,-.46,.18].forEach(x=>{const tg=new THREE.TorusGeometry(Rf(x)+.01,.07,8,36);tg.rotateY(Math.PI/2);tg.translate(x,0,0);mk(tg,'#ef8b20')});
+const hp=[];for(let i=0;i<=90;i++){const t=i/90,x=-2.2+2.4*t,r=Rf(x)+.03,th=t*2.2*Math.PI*2;hp.push(new THREE.Vector3(x,r*Math.cos(th),r*Math.sin(th)))}
+mk(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(hp),120,.05,6),'#ef8b20')}}
+(RG[name]||[]).forEach(([kw,hg,key,par])=>{const a=A.find(x=>x.name.includes(kw));if(!a)return;const hinge=hg?new THREE.Vector3(...hg):a.h.clone(),P=par?st.pv[par]:null,pv=new THREE.Group();
+pv.position.copy(hinge).sub(P?P.hinge:new THREE.Vector3());a.g.position.copy(a.h).sub(hinge);pv.add(a.g);(P?P.p:m).add(pv);st.pv[key]={p:pv,hinge,ang:0,tgt:0,base:pv.position.clone()}});
+const sm=()=>sandMat();
+if(name=='Kamyon'&&st.pv.dmp){const b=new THREE.Mesh(new THREE.SphereGeometry(1,18,10,0,6.2832,0,1.5708),sm());b.visible=false;st.pv.dmp.p.add(b);st.bed=b}
+if((name=='Kepçe'||name=='Kepçeli dozer')&&st.pv.bkt){const b=new THREE.Mesh(new THREE.SphereGeometry(1,16,10,0,6.2832,0,1.5708),sm());b.position.set(.4,.3,0);b.visible=false;st.pv.bkt.p.add(b);st.cm=b}}
+function makeVeh(d,c){const o=new THREE.Group(),m=new THREE.Group(),wh=[],rt=[],A=assemblies(d);m.rotation.y=-Math.PI/2;o.add(m);m.add(grp(d.st));
+A.forEach(a=>{a.g.position.copy(a.h);m.add(a.g);wh.push(...a.wheels);if(a.rotor)rt.push(a.rotor)});
+o.userData={wh,rt,m,cur:new THREE.Color(d.c).getHex()};rig(o,m,d.n,A);if(c)recolor(o,c);o.traverse(x=>{if(x.isMesh)x.castShadow=true});return o}
+// ---- sahne
+const $=i=>document.getElementById(i),M={},mat=c=>M[c]||(M[c]=new THREE.MeshLambertMaterial({color:c}));
+const scene=new THREE.Scene();scene.background=new THREE.Color('#bfe9ff');scene.fog=new THREE.Fog('#bfe9ff',70,180);
+const cam=new THREE.PerspectiveCamera(50,1,.1,400),R=new THREE.WebGLRenderer({antialias:true});
+R.setPixelRatio(Math.min(devicePixelRatio,2));R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFShadowMap;document.body.prepend(R.domElement);
+scene.add(new THREE.HemisphereLight('#fff','#a98',.9));const sun=new THREE.DirectionalLight('#fff',.55);sun.position.set(30,60,20);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);{const c=sun.shadow.camera;c.left=c.bottom=-34;c.right=c.top=34;c.near=1;c.far=150}sun.shadow.bias=-.0004;sun.shadow.normalBias=.4;scene.add(sun,sun.target);
+function rs(){R.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}addEventListener('resize',rs);rs();
+function bx(g,w,h,d,c,x,y,z){const m=new THREE.Mesh(rbox(w,h,d),mat(c));m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;g.add(m);return m}
+function cone(g,r,h,c,x,y,z,s=12){const m=new THREE.Mesh(new THREE.ConeGeometry(r,h,s),mat(c));m.position.set(x,y,z);g.add(m);return m}
+function G(x,z,ry=0){const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=ry;scene.add(g);return g}
+const rnd=(a,b)=>a+Math.random()*(b-a);
+// ---- çarpışma
+const solids=[];function solid(x,z,hw,hd=hw){solids.push({x,z,hw,hd})}
+function hitSolid(x,z,r){for(const s of solids){const dx=Math.max(Math.abs(x-s.x)-s.hw,0),dz=Math.max(Math.abs(z-s.z)-s.hd,0);if(dx*dx+dz*dz<r*r)return true}return false}
+// ---- zemin = kum/toprak yükseklik ağı (her yer kazılabilir, her yere dökülebilir)
+let time=0;const relax=new Set(),GN=141,GO=-70,CH=16,NC=9,GH=new Float32Array(GN*GN),BASE=new Uint8Array(GN*GN),chunks=[],dirty=new Set(),gi=(i,j)=>j*GN+i;
+const CM=new Float32Array(GN*GN),CP=new Float32Array(GN*GN).fill(-999),cact=new Set(),wetT=new Map(),CURE=22;
+const BC=[[.66,.53,.35],[.42,.44,.48],[.93,.74,.25]];
+function mark(i,j){relax.add(gi(i,j));const ci=Math.min(NC-1,i>>4),cj=Math.min(NC-1,j>>4);dirty.add(cj*NC+ci);if(i%CH==0&&i>0)dirty.add(cj*NC+ci-1);if(j%CH==0&&j>0)dirty.add((cj-1)*NC+ci);if(i%CH==0&&i>0&&j%CH==0&&j>0)dirty.add((cj-1)*NC+ci-1)}
+function markC(i,j){mark(i,j);wetT.set(Math.min(NC-1,j>>4)*NC+Math.min(NC-1,i>>4),time)}
+function relaxStep(){let n=0;for(const k of relax){if(n++>600)break;relax.delete(k);const i=k%GN,j=(k/GN)|0;let mv=false;for(const[di,dj]of[[1,0],[-1,0],[0,1],[0,-1]]){const a=i+di,b=j+dj;if(a<0||b<0||a>=GN||b>=GN)continue;const kk=gi(a,b),d=GH[k]-GH[kk];if(d>.85){const m=(d-.85)*.3;GH[k]-=m;GH[kk]+=m;mv=true;mark(a,b)}}if(mv)mark(i,j)}}
+function groundH(x,z){const u=Math.max(0,Math.min(GN-1.001,x-GO)),v=Math.max(0,Math.min(GN-1.001,z-GO)),i=u|0,j=v|0,a=u-i,b=v-j,k=gi(i,j);return(GH[k]*(1-a)+GH[k+1]*a)*(1-b)+(GH[k+GN]*(1-a)+GH[k+GN+1]*a)*b+(CM[k]*(1-a)+CM[k+1]*a)*(1-b)+(CM[k+GN]*(1-a)+CM[k+GN+1]*a)*b}
+function cells(x,z,r,fn){const i0=Math.max(0,Math.ceil(x-r-GO)),i1=Math.min(GN-1,Math.floor(x+r-GO)),j0=Math.max(0,Math.ceil(z-r-GO)),j1=Math.min(GN-1,Math.floor(z+r-GO));for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const d=Math.hypot(GO+i-x,GO+j-z);if(d<r)fn(gi(i,j),1-d/r,i,j)}}
+function sandPut(x,z,r,amt){if(amt<=0)return;let W=0;cells(x,z,r,(k,w)=>W+=w);if(!W)return;cells(x,z,r,(k,w,i,j)=>{GH[k]=Math.min(12,GH[k]+amt*w/W);mark(i,j)})}
+function sandTake(x,z,r,amt,fl){if(amt<=0)return 0;let got=0;cells(x,z,r,(k,w,i,j)=>{if(CM[k]>.05)return;const t=Math.min(.25*w+.02,GH[k]-fl,amt-got);if(t>0){GH[k]-=t;got+=t;mark(i,j)}});return got}
+function sandFlat(x,z,r,rt){cells(x,z,r,(k,w,i,j)=>{if(Math.abs(GH[k])>.01){GH[k]-=GH[k]*Math.min(1,rt*w);mark(i,j)}})}
+function concPut(x,z,r,amt){let W=0;cells(x,z,r,(k,w)=>W+=w);if(!W)return;cells(x,z,r,(k,w,i,j)=>{CM[k]+=amt*w/W;CP[k]=time;cact.add(k);markC(i,j)})}
+function concStep(){let n=0;for(const k of cact){if(n++>500)break;cact.delete(k);if(time-CP[k]>CURE||CM[k]<.004)continue;const i=k%GN,j=(k/GN)|0;let mv=false;for(const[di,dj]of[[1,0],[-1,0],[0,1],[0,-1]]){const a=i+di,b=j+dj;if(a<0||b<0||a>=GN||b>=GN)continue;const kk=gi(a,b),d=GH[k]+CM[k]-GH[kk]-CM[kk];if(d>.09){const m=Math.min(CM[k],(d-.06)*.22);if(m>0){CM[k]-=m;CM[kk]+=m;CP[kk]=time;cact.add(kk);markC(a,b);mv=true}}}if(mv){CP[k]=time;cact.add(k);markC(i,j)}}
+for(const[c,t]of wetT)if(time-t>CURE+.2){dirty.add(c);wetT.delete(c)}}
+function concBreak(x,z,r){let got=0;cells(x,z,r,(k,w,i,j)=>{if(CM[k]>.01&&time-CP[k]>CURE){const t=Math.min(CM[k],.1+.25*w);CM[k]-=t;got+=t;mark(i,j)}});return got}
+function updChunk(c){const{pos,nor,col,ci,cj}=c,HH=(i,j)=>GH[gi(i,j)]+CM[gi(i,j)];for(let b=0;b<=CH;b++)for(let a=0;a<=CH;a++){const i=Math.min(GN-1,ci*CH+a),j=Math.min(GN-1,cj*CH+b),k=gi(i,j),n=(b*(CH+1)+a)*3,h=GH[k];pos[n+1]=h+CM[k];
+const nx=HH(Math.max(0,i-1),j)-HH(Math.min(GN-1,i+1),j),nz=HH(i,Math.max(0,j-1))-HH(i,Math.min(GN-1,j+1)),L=Math.hypot(nx,2,nz);nor[n]=nx/L;nor[n+1]=2/L;nor[n+2]=nz/L;
+const bc=BC[BASE[k]],sc=BC[2],t=Math.max(0,Math.min(1,h/.3)),dk=(1-.55*Math.min(1,Math.max(0,-h)/1.4))*.8;let r0=bc[0]+(sc[0]-bc[0])*t,g0=bc[1]+(sc[1]-bc[1])*t,b0=bc[2]+(sc[2]-bc[2])*t;const cm=CM[k];if(cm>.03){const u=Math.min(1,cm/.12),cc=time-CP[k]>CURE?[.88,.88,.86]:[.42,.45,.52];r0=r0*(1-u)+cc[0]*u;g0=g0*(1-u)+cc[1]*u;b0=b0*(1-u)+cc[2]*u}col[n]=r0*dk;col[n+1]=g0*dk;col[n+2]=b0*dk}
+const g=c.g.attributes;g.position.needsUpdate=g.normal.needsUpdate=g.color.needsUpdate=true}
+const mounds=(L)=>(x,z)=>L.reduce((s,[cx,cz,r,h])=>s+h*Math.pow(Math.max(0,1-Math.hypot(x-cx,z-cz)/r),1.5),0);
+const mA=mounds([[-37,22,6,3],[-25,30,5,2.6],[-33,36,5,2],[-19,20,4,2]]),mB=mounds([[24,26,9,4],[14,18,5,1.5]]);
+for(let j=0;j<GN;j++)for(let i=0;i<GN;i++){const x=GO+i,z=GO+j,k=gi(i,j);let b=0;if(Math.abs(z)<4||Math.abs(x)<4)b=1;if((x>=-45&&x<=-13&&z>=12&&z<=40)||(x>=8&&x<=40&&z>=12&&z<=40))b=2;BASE[k]=b;GH[k]=b==2?mA(x,z)+mB(x,z):0}
+const gc=document.createElement('canvas');gc.width=gc.height=128;{const t=gc.getContext('2d');t.fillStyle='#ececec';t.fillRect(0,0,128,128);for(let q=0;q<1800;q++){const v=120+(rnd(0,120)|0);t.fillStyle='rgb('+v+','+v+','+v+')';t.fillRect(rnd(0,128),rnd(0,128),rnd(1,2.5),rnd(1,2.5))}}
+const grain=new THREE.CanvasTexture(gc);grain.wrapS=grain.wrapT=THREE.RepeatWrapping;const gt=grain.clone();gt.repeat.set(3,3);gt.needsUpdate=true;const sandMat=()=>new THREE.MeshLambertMaterial({color:'#be9733',map:gt});
+for(let cj=0;cj<NC;cj++)for(let ci=0;ci<NC;ci++){const n=(CH+1)*(CH+1),pos=new Float32Array(n*3),nor=new Float32Array(n*3),col=new Float32Array(n*3),idx=[];
+for(let b=0;b<=CH;b++)for(let a=0;a<=CH;a++){const q=b*(CH+1)+a;pos[q*3]=GO+Math.min(GN-1,ci*CH+a);pos[q*3+2]=GO+Math.min(GN-1,cj*CH+b);if(a<CH&&b<CH)idx.push(q,q+CH+1,q+1,q+1,q+CH+1,q+CH+2)}
+const uv=new Float32Array(n*2);for(let q=0;q<n;q++){uv[q*2]=pos[q*3]/6;uv[q*2+1]=pos[q*3+2]/6}
+const g=new THREE.BufferGeometry();g.setAttribute('uv',new THREE.BufferAttribute(uv,2));g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('normal',new THREE.BufferAttribute(nor,3));g.setAttribute('color',new THREE.BufferAttribute(col,3));g.setIndex(idx);
+g.boundingSphere=new THREE.Sphere(new THREE.Vector3(GO+ci*CH+8,1,GO+cj*CH+8),16);const c={g,pos,nor,col,ci,cj};{const mm=new THREE.Mesh(g,new THREE.MeshLambertMaterial({vertexColors:true,map:grain}));mm.receiveShadow=true;scene.add(mm)}chunks.push(c);updChunk(c)}
+{const m=new THREE.Mesh(new THREE.PlaneGeometry(500,500),mat('#4a3a26'));m.rotation.x=-Math.PI/2;m.position.y=-3;scene.add(m)}
+// ---- şantiye nesneleri
+function frame(cx,cz,nx,nz,sp,fl){for(let f=0;f<fl;f++){for(let i=0;i<nx;i++)for(let j=0;j<nz;j++){const x=cx+(i-(nx-1)/2)*sp,z=cz+(j-(nz-1)/2)*sp;bx(scene,1,3.4,1,'#a8a8a8',x,f*3.8+1.7,z);if(!f)solid(x,z,.6)}bx(scene,(nx-1)*sp+2,.4,(nz-1)*sp+2,'#c9c9c9',cx,f*3.8+3.6,cz)}}
+function towerCrane(x,z){const g=G(x,z);bx(g,1.8,26,1.8,'#ffcc00',0,13,0);bx(g,26,1,1.4,'#ffcc00',6,26.5,0);bx(g,8,1,1.4,'#ffcc00',-9,26.5,0);bx(g,3,3,3,'#555',-12,25,0);bx(g,2,2,2,'#eee',-1.5,25,0);bx(g,.1,10,.1,'#333',14,21,0);bx(g,1.2,.8,1.2,'#e33',14,16,0);solid(x,z,1.6)}
+function cont(x,z,c,r90){const g=G(x,z,r90?Math.PI/2:0);bx(g,6,2.6,2.4,c,0,1.3,0);bx(g,6.05,.2,2.45,'#222',0,2.6,0);solid(x,z,r90?1.3:3,r90?3:1.3)}
+frame(-38,-34,3,3,7,2);frame(30,-34,4,2,7,1);towerCrane(-6,-52);towerCrane(14,-50);
+[[50,-12,'#d9381e'],[50,-18,'#1e6bd9'],[50,-24,'#f2a900'],[-52,-10,'#2e9e44'],[-52,-16,'#d9381e'],[-52,-22,'#1e6bd9']].forEach(a=>cont(a[0],a[1],a[2]));
+
+for(let x=-60;x<=60;x+=8){if(Math.abs(x)>5){cone(scene,.35,.9,'#ff7a00',x,.45,4.7);cone(scene,.35,.9,'#ff7a00',x,.45,-4.7)}}
+// ---- renk & sayı halkaları
+const RC=[['kırmızı','#ff4d4d'],['mavi','#3d8bff'],['sarı','#ffd23f'],['yeşil','#3ecf5a'],['turuncu','#ff9a2e'],['mor','#a45cff'],['pembe','#ff7ec7']],NW=['bir','iki','üç','dört','beş','altı','yedi','sekiz','dokuz','on'],rings=[];
+function spot(){for(let i=0;i<300;i++){const x=rnd(-60,60),z=rnd(-60,60);if(hitSolid(x,z,6)||(x>-48&&x<44&&z>8&&z<44)||(x>-38&&x<32&&z>-40&&z<-8)||(Math.abs(x)<8&&Math.abs(z)<8))continue;return[x,z]}return[0,-20]}
+function mkRing(c,say,num){const[x,z]=spot(),m=new THREE.Mesh(new THREE.TorusGeometry(2.4,.4,10,28),new THREE.MeshLambertMaterial({color:c,emissive:c,emissiveIntensity:.25}));m.position.set(x,2.8,z);scene.add(m);
+if(num){const cv2=document.createElement('canvas');cv2.width=cv2.height=128;const t=cv2.getContext('2d');t.font='bold 90px sans-serif';t.textAlign='center';t.textBaseline='middle';t.lineWidth=10;t.strokeStyle='#fff';t.fillStyle=c;t.strokeText(num,64,70);t.fillText(num,64,70);const s2=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(cv2),transparent:true}));s2.scale.set(2.8,2.8,1);s2.position.set(x,2.8,z);scene.add(s2)}
+rings.push({m,x,z,say,c:num?null:c,t:0})}
+RC.forEach(([n,c])=>mkRing(c,n));NW.forEach((n,i)=>mkRing(['#ff7ec7','#3d8bff','#3ecf5a','#ff9a2e','#a45cff'][i%5],n,String(i+1)));
+// ---- ses
+let ac,on=true,last=-9,hn=0;
+function tone(f,d=.25,ty='sine',v=.15){if(!on||!ac)return;const o=ac.createOscillator(),g=ac.createGain();o.type=ty;o.frequency.value=f;g.gain.setValueAtTime(v,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+d)}
+function say(t,force){if(!on||!t||!window.speechSynthesis||(!force&&time-last<1.8))return false;last=time;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='tr-TR';u.rate=.8;u.pitch=1.4;speechSynthesis.speak(u);return true}
+// ---- toz
+const DU={n:90,pos:new Float32Array(270),vel:new Float32Array(270),life:new Float32Array(90),i:0};DU.g=new THREE.BufferGeometry();DU.g.setAttribute('position',new THREE.BufferAttribute(DU.pos,3));for(let q=0;q<90;q++)DU.pos[q*3+1]=-50;
+DU.m=new THREE.Points(DU.g,new THREE.PointsMaterial({color:'#cdb88c',size:.9,transparent:true,opacity:.55,depthWrite:false}));DU.m.frustumCulled=false;scene.add(DU.m);
+function dust(x,yy,z,n,sd){for(let c=0;c<n;c++){const q=DU.i++%DU.n;DU.pos.set([x+rnd(-sd,sd),yy,z+rnd(-sd,sd)],q*3);DU.vel.set([rnd(-.5,.5),rnd(.6,1.6),rnd(-.5,.5)],q*3);DU.life[q]=rnd(.6,1.1)}}
+function dustStep(dt){for(let q=0;q<DU.n;q++)if(DU.life[q]>0){DU.life[q]-=dt;for(let a=0;a<3;a++)DU.pos[q*3+a]+=DU.vel[q*3+a]*dt;DU.vel[q*3+1]*=.97;if(DU.life[q]<=0){DU.life[q]=0;DU.pos[q*3+1]=-50}}DU.g.attributes.position.needsUpdate=true}
+const SF={n:120,pos:new Float32Array(360),vel:new Float32Array(360),life:new Float32Array(120),i:0};SF.g=new THREE.BufferGeometry();SF.g.setAttribute('position',new THREE.BufferAttribute(SF.pos,3));for(let q=0;q<120;q++)SF.pos[q*3+1]=-50;SF.m=new THREE.Points(SF.g,new THREE.PointsMaterial({color:'#a98230',size:.45}));SF.m.frustumCulled=false;scene.add(SF.m);
+function grains(x,yy,z,n,vx,vz){for(let c=0;c<n;c++){const q=SF.i++%SF.n;SF.pos.set([x+rnd(-.5,.5),yy,z+rnd(-.5,.5)],q*3);SF.vel.set([vx+rnd(-.4,.4),rnd(-.5,.8),vz+rnd(-.4,.4)],q*3);SF.life[q]=2}}
+function grainStep(dt){for(let q=0;q<SF.n;q++)if(SF.life[q]>0){SF.life[q]-=dt;SF.vel[q*3+1]-=12*dt;for(let a=0;a<3;a++)SF.pos[q*3+a]+=SF.vel[q*3+a]*dt;if(SF.pos[q*3+1]<groundH(SF.pos[q*3],SF.pos[q*3+2])+.1||SF.life[q]<=0){SF.life[q]=0;SF.pos[q*3+1]=-50}}SF.g.attributes.position.needsUpdate=true}
+function mkPool(color,size,n){const P={n,pos:new Float32Array(n*3),vel:new Float32Array(n*3),life:new Float32Array(n),i:0,g:new THREE.BufferGeometry()};P.g.setAttribute('position',new THREE.BufferAttribute(P.pos,3));for(let q=0;q<n;q++)P.pos[q*3+1]=-50;const m=new THREE.Points(P.g,new THREE.PointsMaterial({color,size}));m.frustumCulled=false;scene.add(m);
+P.emit=(x,yy,z,c,vx,vz)=>{for(let a=0;a<c;a++){const q=P.i++%n;P.pos.set([x+rnd(-.4,.4),yy,z+rnd(-.4,.4)],q*3);P.vel.set([vx+rnd(-.8,.8),rnd(-.3,1.8),vz+rnd(-.8,.8)],q*3);P.life[q]=2}};
+P.step=dt=>{for(let q=0;q<n;q++)if(P.life[q]>0){P.life[q]-=dt;P.vel[q*3+1]-=12*dt;for(let a=0;a<3;a++)P.pos[q*3+a]+=P.vel[q*3+a]*dt;if(P.pos[q*3+1]<groundH(P.pos[q*3],P.pos[q*3+2])+.1||P.life[q]<=0){P.life[q]=0;P.pos[q*3+1]=-50}}P.g.attributes.position.needsUpdate=true};return P}
+const CNP=mkPool('#5c636c',.55,100),DBP=mkPool('#8d8d89',.4,80);
+let eng=null;function engine(){if(!ac||eng)return;const o=ac.createOscillator(),g=ac.createGain(),f=ac.createBiquadFilter();o.type='sawtooth';f.type='lowpass';f.frequency.value=260;o.connect(f);f.connect(g);g.connect(ac.destination);g.gain.value=0;o.start();eng={o,g}}
+// ---- araç filosu: hepsi sahada, durumları saklanır
+let ci=0,me,cur,px=0,pz=0,y=0,tilt=0,hd=0,sp=0,touch=null,susp=0,fr=0;const clock=new THREE.Clock();
+const cargo=[];
+const fleet=VB.map((d,i)=>{const g=makeVeh(d);g.rotation.order='YXZ';const x=-26+(i%6)*10,z=-16-((i/6)|0)*11;g.position.set(x,0,z);scene.add(g);return{d,g,x,z,hd:0,y:0,tilt:0,susp:0,sp:0,load:0,cargo:[],hold:null,tow:null,towedBy:null,r:1.2+.6*(d.z||1)}});
+const TI=VB.findIndex(d=>d.n=='Kamyon'),trk=fleet[TI],TCAP=150,CB=26,LD={'Kepçe':{r:3.3,a0:-.3,a1:.55},'Kepçeli dozer':{r:3.4,a0:-.35,a1:.55}};
+const BT={'Kamyon':['tip'],'Mikser':['drum','pour'],'Kepçe':['dig','dump'],'Pençeli':['aup','adn','claw'],'Beton Kırıcı':['hit'],'Kepçeli dozer':['dig','dump'],'Forklift':['fup','fdn'],'Çekici':['plat','tow']};
+const BL={tip:['⬆️','Damper'],plat:['↗️','Platform'],drum:['🌀','Tambur'],pour:['🧱','Beton'],dig:['⛏️','Kaz'],dump:['⬇️','Boşalt'],hit:['🔨','Kır'],aup:['⬆️','Kol'],adn:['⬇️','Kol'],claw:['🦀','Tut'],fup:['⬆️','Kaldır'],fdn:['⬇️','İndir'],tow:['🪝','Çek']};
+const TG={tip:['dmp',.95],plat:['plat',.5]},HOLD={fup:1,fdn:1,aup:1,adn:1};
+function act(id){const st=me.userData.st,P=st.pv,F=st.flag,v=fleet[ci];
+if(TG[id]){const q=P[TG[id][0]];if(q)q.tgt=q.tgt?0:TG[id][1]}
+else if(id=='drum'){F.drum=!F.drum;if(!F.drum)F.pour=false}
+else if(id=='pour'){F.pour=!F.pour;if(F.pour)F.drum=true}
+else if(id=='hit')F.hit=!F.hit;
+else if(id=='dig'){if(!st.ld&&st.carry<1)st.ld={m:'dig',t:0}}
+else if(id=='dump'){if(!st.ld&&st.carry>0)st.ld={m:'dump',t:0,r:0}}
+else if(id=='claw'&&P.bkt){if(P.bkt.tgt>.3){P.bkt.tgt=0;releaseLog(v)}else{P.bkt.tgt=.7;grabLog(v)}}
+else if(id=='tow')towToggle(v)}
+function refresh(){const st=me.userData.st,P=st.pv,v=fleet[ci];document.querySelectorAll('#acts .a').forEach(b=>{const id=b.dataset.id,t=TG[id];b.classList.toggle('on',t?!!(P[t[0]]&&P[t[0]].tgt):id=='claw'?!!(P.bkt&&P.bkt.tgt>.3):id=='tow'?!!v.tow:!!st.flag[id])})}
+function buildActs(){const c=$('acts');c.innerHTML='';(BT[cur.n]||[]).forEach(id=>{const b=document.createElement('button');b.className='a';b.dataset.id=id;b.innerHTML='<b>'+BL[id][0]+'</b>'+BL[id][1];
+if(HOLD[id]){const set=f=>{me.userData.st.flag[id]=f;b.classList.toggle('on',f)};b.onpointerdown=()=>set(true);['onpointerup','onpointerleave','onpointercancel'].forEach(n=>b[n]=()=>set(false))}else b.onclick=()=>{act(id);refresh()};c.appendChild(b)});refresh()}
+// ---- kargo: palet + eşya, odun; forklift / pençe / kamyon / çekici
+const V3=THREE.Vector3;
+function mkPallet(kind){const g=new THREE.Group();[-.5,0,.5].forEach(z=>bx(g,1,.1,.14,'#a8773f',0,.05,z));for(let i=0;i<5;i++)bx(g,.16,.04,1.2,'#c89a5a',-.42+i*.21,.12,0);
+if(kind=='box'){[0,1].forEach(L=>[-1,1].forEach(i=>[-1,1].forEach(j=>{bx(g,.46,.36,.52,L?'#d2b074':'#c9a46a',i*.24,.14+.18+L*.37,j*.28);bx(g,.47,.02,.07,'#efe0b8',i*.24,.14+.37+L*.37,j*.28)})))}
+else{for(let L=0;L<6;L++)[-1,1].forEach(i=>{const c=(L+(i>0?1:0))%2?'#a63f26':'#b5482d';if(L%2==0)bx(g,.95,.1,.54,c,0,.14+.05+L*.105,i*.28);else bx(g,.46,.1,1.1,c,i*.25,.14+.05+L*.105,0)})}
+scene.add(g);return g}
+function mkLog(r){const g=new THREE.Group(),geo=new THREE.CylinderGeometry(r,r*1.04,2.7,16);geo.rotateX(Math.PI/2);const m=new THREE.Mesh(geo,mat('#7a5230'));m.castShadow=true;g.add(m);
+[-1,1].forEach(s=>{const cg=new THREE.CylinderGeometry(r*.96,r*.96,.05,16);cg.rotateX(Math.PI/2);cg.translate(0,0,s*1.36);g.add(new THREE.Mesh(cg,mat('#d8b27a')))});
+for(let i=0;i<4;i++){const k=new THREE.Mesh(new THREE.CylinderGeometry(.07,.09,.12,6),mat('#5f3f22'));k.position.set(r*.95*Math.cos(i*1.7),r*.95*Math.sin(i*1.7),rnd(-1,1));k.rotation.z=i*1.7-Math.PI/2;g.add(k)}scene.add(g);return g}
+function addCargo(kind,sub,x,z,yaw){const g=kind=='pallet'?mkPallet(sub):mkLog(sub),r=kind=='log'?sub:0,it={g,kind,r,s:'ground',by:null,vx:0,vy:0,hx:0,hz:0};g.position.set(x,groundH(x,z)+r,z);g.rotation.y=yaw;cargo.push(it);return it}
+[['box',34,-9],['brick',34,-14.5],['box',39,-9],['brick',39,-14.5],['box',44,-9],['brick',44,-14.5]].forEach(a=>addCargo('pallet',a[0],a[1],a[2],0));
+for(let i=0;i<6;i++)addCargo('log',rnd(.3,.38),-55+(i%3)*1.1,-1+((i/3)|0)*4.5+i%3*.3,0);
+function inBed(x,z){const h=trk.g.rotation.y,dx=x-trk.g.position.x,dz=z-trk.g.position.z,f=dx*Math.sin(h)+dz*Math.cos(h),l=dx*Math.cos(h)-dz*Math.sin(h);return f>-2.4&&f<.7&&Math.abs(l)<1.1}
+function loadOnTruck(it){const D=trk.g.userData.st.pv.dmp;if(!D)return false;const c=trk.cargo,cap=it.kind=='pallet'?2:5;if(c.some(q=>q.kind!=it.kind)||c.length>=cap)return false;const n=c.length;let sx,sy,sz;
+if(it.kind=='pallet'){sx=.85+1.35*n;sy=.12;sz=0}else{sx=1.55;sz=[-.6,0,.6,-.3,.3][n];sy=.12+it.r+(n>=3?.55:0)}
+if(it.g.parent)it.g.parent.remove(it.g);D.p.add(it.g);it.g.position.set(sx,sy,sz);it.g.rotation.set(0,it.kind=='log'?Math.PI/2:0,0);it.s='truck';it.sx=sx;it.vx=0;it.by=null;c.push(it);return true}
+function dropIt(it){it.g.updateMatrixWorld(true);it.s='falling';it.vy=0;it.hx=it.hz=0;it.by=null}
+function grabLog(v){const P=v.g.userData.st.pv;if(v.hold||!P.bkt)return;v.g.updateMatrixWorld(true);const c=P.bkt.p.localToWorld(new V3(0,-.48,0));let b=null,bd=2.4;
+for(const it of cargo)if(it.kind=='log'&&it.s=='ground'){const d=Math.hypot(it.g.position.x-c.x,it.g.position.z-c.z);if(d<bd&&Math.abs(it.g.position.y-c.y)<1.8){bd=d;b=it}}
+if(b){b.s='carried';b.by=v;v.hold=b}}
+function releaseLog(v){const it=v.hold;if(!it)return;v.hold=null;const w=it.g.position;if(!(inBed(w.x,w.z)&&loadOnTruck(it)))dropIt(it)}
+function towToggle(v){if(v.tow){v.tow.towedBy=null;v.tow=null;return}const hx=v.x-Math.sin(v.hd)*2.9,hz=v.z-Math.cos(v.hd)*2.9;let b=null,bd=8;for(const o of fleet)if(o!==v&&!o.towedBy&&!o.tow){const d=Math.hypot(o.x-hx,o.z-hz);if(d<bd){bd=d;b=o}}if(b){v.tow=b;b.towedBy=v;b.sp=0}}
+function cargoStep(dt){
+for(const it of cargo){if(it.s=='carried'){const v=it.by,P=v.g.userData.st.pv;v.g.updateMatrixWorld(true);if(it.kind=='pallet'){it.g.position.copy(P.fork.p.localToWorld(new V3(.23,-.34,0)));it.g.rotation.y=v.hd}else{it.g.position.copy(P.bkt.p.localToWorld(new V3(0,-.48,0)));it.g.rotation.y=v.hd}}
+else if(it.s=='falling'){it.vy-=9*dt;const p=it.g.position;p.x+=it.hx*dt;p.z+=it.hz*dt;it.hx*=.96;it.hz*=.96;p.y+=it.vy*dt;const gy=groundH(p.x,p.z)+it.r;if(p.y<=gy){p.y=gy;it.s='ground'}}}
+const D=trk.g.userData.st.pv.dmp,ang=D?D.ang:0;
+for(const it of trk.cargo.slice()){if(ang>.3){it.vx-=(6*Math.sin(ang)-.8)*dt;it.sx+=it.vx*dt;it.g.position.x=it.sx;
+ if(it.sx<-.2){trk.g.updateMatrixWorld(true);const w=new V3();it.g.getWorldPosition(w);D.p.remove(it.g);scene.add(it.g);it.g.position.copy(w);const h=trk.g.rotation.y;it.g.rotation.set(0,h+(it.kind=='log'?Math.PI/2:0),0);it.s='falling';it.vy=0;it.hx=-Math.sin(h)*2.2;it.hz=-Math.cos(h)*2.2;trk.cargo.splice(trk.cargo.indexOf(it),1)}}else it.vx=0}}
+function stepSt(g,dt){const st=g.userData.st;for(const k in st.pv){const q=st.pv[k];q.ang+=(q.tgt-q.ang)*Math.min(1,dt*5);if(k=='drum')q.p.rotation.x+=dt*(st.flag.drum?2.5:0);else if(k=='fork'||k=='ham')q.p.position.y=q.base.y+q.ang;else q.p.rotation.z=q.ang}}
+function overTruck(x,z){const h=trk.g.rotation.y,dx=x-trk.g.position.x,dz=z-trk.g.position.z,f=dx*Math.sin(h)+dz*Math.cos(h),l=dx*Math.cos(h)-dz*Math.sin(h);return Math.abs(l)<2.3&&f>-4.2&&f<2.6}
+function vehStep(v,dt){const st=v.g.userData.st,P=st.pv,F=st.flag,n=v.d.n,fx=Math.sin(v.hd),fz=Math.cos(v.hd);
+if(n=='Beton Kırıcı'&&P.arm&&P.ham){if(F.hit){P.arm.tgt=-.06;P.ham.ang=P.ham.tgt=-.2+.38*Math.abs(Math.sin(time*13));const ph=Math.floor(time*13/Math.PI);if(ph!==st.hp){st.hp=ph;tone(90,.07,'square',.12);dust(v.x+fx*3.65,.35,v.z+fz*3.65,2,.4);const tx=v.x+fx*3.65,tz=v.z+fz*3.65;if(concBreak(tx,tz,1.4)>0){DBP.emit(tx,.6,tz,6,0,0);tone(70,.12,'square',.14)}}}else{P.arm.tgt=0;P.ham.tgt=0}}
+if(n=='Mikser'&&F.pour){if(st.mix>0){const a=Math.min(st.mix,16*dt),cx=v.x-fx*3.05,cz=v.z-fz*3.05;st.mix-=a;concPut(cx,cz,1.2,a);CNP.emit(cx,groundH(cx,cz)+1.3,cz,3,-fx*.6,-fz*.6)}else{F.pour=false;if(v===fleet[ci])refresh()}}
+if(n=='Forklift'&&P.fork){const q=P.fork;if(F.fup)q.tgt=Math.min(2.2,q.tgt+1.2*dt);if(F.fdn)q.tgt=Math.max(0,q.tgt-1.2*dt);const cs=Math.cos(v.hd);
+ if(!v.hold&&F.fup){for(const it of cargo)if(it.kind=='pallet'&&it.s=='ground'){const dx=it.g.position.x-v.x,dz=it.g.position.z-v.z,f=dx*fx+dz*fz,l=dx*cs-dz*fx;if(f>1.2&&f<3.5&&Math.abs(l)<1.2){it.s='carried';it.by=v;v.hold=it;break}}}
+ if(v.hold&&F.fdn){const it=v.hold,w=it.g.position;if(inBed(w.x,w.z)){if(w.y<=trk.g.position.y+1.5&&loadOnTruck(it))v.hold=null}else if(w.y<=groundH(w.x,w.z)+.3){dropIt(it);v.hold=null}}}
+if(n=='Pençeli'&&P.arm){if(F.aup)P.arm.tgt=Math.min(.5,P.arm.tgt+.9*dt);if(F.adn)P.arm.tgt=Math.max(-.55,P.arm.tgt-.9*dt)}
+const p=LD[n];if(p&&st.ld&&P.arm&&P.bkt){const l=st.ld,bx0=v.x+fx*p.r,bz0=v.z+fz*p.r;l.t+=dt;
+ if(l.m=='dig'){if(l.t<.7){P.arm.tgt=p.a0;P.bkt.tgt=-.25}else if(l.t<1.4){st.carry+=sandTake(bx0,bz0,1.7,Math.min(CB-st.carry,70*dt),-1.4);dust(bx0,groundH(bx0,bz0)+.3,bz0,1,.9)}else if(l.t<2.1){P.arm.tgt=.15;P.bkt.tgt=.75}else st.ld=null}
+ else{if(l.t<.8){P.arm.tgt=p.a1;P.bkt.tgt=.75}else if(l.t<1.6){P.bkt.tgt=-.95;if(l.t>.95)grains(bx0,overTruck(bx0,bz0)?2.4:groundH(bx0,bz0)+1.3,bz0,4,fx*.8,fz*.8);if(!l.r&&l.t>1.1){l.r=1;dust(bx0,groundH(bx0,bz0)+.5,bz0,14,1.3);if(overTruck(bx0,bz0)){const add=Math.min(TCAP-trk.load,st.carry);trk.load+=add;if(st.carry>add)sandPut(bx0,bz0,1.8,st.carry-add)}else sandPut(bx0,bz0,1.8,st.carry);st.carry=0}}else if(l.t<2.4){P.arm.tgt=0;P.bkt.tgt=0}else st.ld=null}}
+if(st.cm){st.cm.visible=st.carry>.5;st.cm.scale.set(.5,.08+.62*st.carry/CB,.85)}
+if(n=='Bulldozer'&&P.blade&&P.blade.tgt<.1&&v.sp>1){const rx=Math.cos(v.hd),rz=-Math.sin(v.hd);for(let l=-1.2;l<=1.21;l+=1.2){const x0=v.x+fx*3+rx*l,z0=v.z+fz*3+rz*l,hh=Math.max(0,groundH(x0,z0)),got=sandTake(x0,z0,1.4,Math.min(2,v.sp*dt*hh*1.4),0);if(got>0){sandPut(x0+fx*1.8,z0+fz*1.8,1.4,got);if(fr%2==0)dust(x0,.4,z0,1,.8)}}}
+if(n=='Asfalt silindiri'&&v.sp>.5){[-1.5,0,1.5].forEach(o=>sandFlat(v.x+fx*o,v.z+fz*o,2,dt*3))}}
+function trkStep(dt){const st=trk.g.userData.st,q=st.pv.dmp;
+if(q&&q.ang>.6&&trk.load>0){const d=Math.min(trk.load,28*dt),h=trk.g.rotation.y,tx=trk.g.position.x,tz=trk.g.position.z;trk.load-=d;grains(tx-Math.sin(h)*2.5,groundH(tx,tz)+1.1,tz-Math.cos(h)*2.5,3,-Math.sin(h)*1.8,-Math.cos(h)*1.8);dust(tx-Math.sin(h)*3.9,.6,tz-Math.cos(h)*3.9,1,1);sandPut(tx-Math.sin(h)*3.9,tz-Math.cos(h)*3.9,1.6,d)}
+if(st.bed){const s=trk.load/TCAP;st.bed.visible=s>.01;st.bed.scale.set(1.4,.05+1.05*s,.8);st.bed.position.set(1.55,.1,0)}}
+function switchTo(i,first){if(fleet[i].towedBy){fleet[i].towedBy.tow=null;fleet[i].towedBy=null}if(!first){const F=fleet[ci];F.x=px;F.z=pz;F.hd=hd;F.y=y;F.tilt=tilt;F.susp=susp;F.sp=0}
+ci=i;const F=fleet[i];px=F.x;pz=F.z;hd=F.hd;y=F.y;tilt=F.tilt;susp=F.susp;sp=0;cur=F.d;me=F.g;touch=null;buildActs();document.querySelectorAll('#bar .v').forEach((b,k)=>b.classList.toggle('on',k==i))}
+const cv=R.domElement;cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);touch={x:e.clientX,y:e.clientY}});cv.addEventListener('pointermove',e=>{if(touch)touch={x:e.clientX,y:e.clientY}});['pointerup','pointercancel'].forEach(n=>cv.addEventListener(n,()=>touch=null));
+// ---- arayüz
+const SN={'Teleskobik vinç':'Tel. vinç','Beton Kırıcı':'Kırıcı','Asfalt silindiri':'Silindir','Kepçeli dozer':'Yükleyici'};
+VB.forEach((v,i)=>{const b=document.createElement('button');b.className='v';b.innerHTML=(EM[v.n]||'🚜')+'<small>'+(SN[v.n]||v.n)+'</small>';b.onclick=()=>switchTo(i);$('bar').appendChild(b)});
+$('play').onclick=()=>{ac=new(window.AudioContext||window.webkitAudioContext)();engine();$('st').classList.remove('on')};
+$('hn').onclick=()=>{const f=[260,330,392,523,220][hn++%5];tone(f,.3,'square',.1);setTimeout(()=>tone(f*1.25,.3,'square',.1),160)};
+$('snd').onclick=()=>{on=!on;$('snd').textContent=on?'🔊':'🔇';if(!on)speechSynthesis.cancel()};
+switchTo(VB.findIndex(d=>d.n=='Kepçe'),true);
+// ---- döngü
+function tick(){requestAnimationFrame(tick);const dt=Math.min(Math.max(clock.getDelta(),.001),.05);time+=dt;const F=fleet[ci],k=cur.z||1,rv=F.r;let want=0,sA=null,yaw=0;
+if(touch){const v=new THREE.Vector3(px,y,pz).project(cam),dx=touch.x-(v.x*.5+.5)*innerWidth,dz=touch.y-(-v.y*.5+.5)*innerHeight,m=Math.hypot(dx,dz);if(m>28){sA=Math.atan2(dx,dz);want=Math.min(3+m/20,8)}}
+if(sA!==null){const da=Math.atan2(Math.sin(sA-hd),Math.cos(sA-hd)),my=1.7-.11*Math.abs(sp);yaw=Math.max(-my,Math.min(my,da*4));hd+=yaw*dt;want*=1-.5*Math.min(1,Math.abs(da)/1.6)}
+if(F===trk)want*=1-.3*trk.load/TCAP;
+const psp=sp;if(want>0)sp+=(want-sp)*Math.min(1,dt*1.8);else sp*=Math.exp(-dt*3.5);
+susp+=(Math.max(-.06,Math.min(.06,-(sp-psp)/dt*.012))-susp)*Math.min(1,dt*8);
+const cl=v=>Math.max(-66,Math.min(66,v)),fx=Math.sin(hd),fz=Math.cos(hd),nx=cl(px+fx*sp*dt),nz=cl(pz+fz*sp*dt),ok=(x,z)=>!hitSolid(x,z,rv)&&fleet.every((v,i)=>i==ci||v===F.tow||Math.hypot(x-v.x,z-v.z)>rv+v.r);
+if(ok(nx,nz)){px=nx;pz=nz}else if(ok(nx,pz)){px=nx;sp*=.9}else if(ok(px,nz)){pz=nz;sp*=.9}else sp*=.5;
+y+=(groundH(px,pz)-y)*Math.min(1,dt*14);const tt=Math.atan2(groundH(px+fx*2,pz+fz*2)-groundH(px-fx*2,pz-fz*2),4);tilt+=(tt-tilt)*Math.min(1,dt*10);
+if(!isFinite(px+pz+y+hd+sp+tilt)){px=F.x;pz=F.z;y=0;hd=0;sp=0;tilt=0}
+me.position.set(px,y,pz);me.rotation.set(-tilt-susp,hd,-yaw*sp*.008+Math.sin(time*9)*.006*sp+Math.sin(time*37)*.003+(me.userData.st.flag.hit?Math.sin(time*60)*.006:0));
+me.userData.wh.forEach(w=>w.node.rotation.z-=sp*dt/w.r);me.userData.rt.forEach(o=>o.node.rotation[o.axis]+=dt*o.speed);
+F.x=px;F.z=pz;F.hd=hd;F.sp=sp;F.y=y;
+fr++;fleet.forEach(v=>{if(v.tow){const o=v.tow,hx=v.x-Math.sin(v.hd)*2.9,hz=v.z-Math.cos(v.hd)*2.9,dx=hx-o.x,dz=hz-o.z,d=Math.hypot(dx,dz)||1,nx2=hx-dx/d*5.2,nz2=hz-dz/d*5.2,mv=Math.hypot(nx2-o.x,nz2-o.z);o.x=nx2;o.z=nz2;o.hd+=Math.atan2(Math.sin(Math.atan2(dx,dz)-o.hd),Math.cos(Math.atan2(dx,dz)-o.hd))*Math.min(1,dt*6);o.y=groundH(o.x,o.z);o.g.position.set(o.x,o.y,o.z);o.g.rotation.set(0,o.hd,0);o.g.userData.wh.forEach(w=>w.node.rotation.z-=mv/w.r)}});
+fleet.forEach(v=>{stepSt(v.g,dt);vehStep(v,dt)});cargoStep(dt);trkStep(dt);relaxStep();concStep();dustStep(dt);grainStep(dt);CNP.step(dt);DBP.step(dt);if(sp>3&&fr%3==0)dust(px-fx*2.2,groundH(px,pz)+.25,pz-fz*2.2,1,.8);if(eng){eng.o.frequency.value=40+sp*7;eng.g.gain.value=on?.02+Math.min(sp,8)*.0035:0}
+let n=0;for(const q of dirty){if(n++<14){updChunk(chunks[q]);dirty.delete(q)}}
+rings.forEach(r=>{r.m.rotation.y+=dt;if(Math.hypot(r.x-px,r.z-pz)<3&&Math.abs(y+1.2-2.8)<3.4&&time>r.t){r.t=time+4;if(r.c)recolor(me,r.c);say(r.say,true);tone(660,.3)}});
+const cd=13+3*k,dp=new THREE.Vector3(px,12+3*k+y*.8,pz+cd);cam.position.lerp(dp,Math.min(1,dt*6));const ex=cam.position.clone().sub(dp);if(ex.length()>3)cam.position.copy(dp).add(ex.setLength(3));cam.lookAt(px,y*.8,pz);sun.position.set(px+30,60,pz+20);sun.target.position.set(px,0,pz);R.render(scene,cam)}
+tick();
+
+</script></body></html>
