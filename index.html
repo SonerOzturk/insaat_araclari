@@ -46,9 +46,21 @@ canvas{display:block;width:100%;height:100%}
 #acts .a.on,#acts .a:active{background:#ffd75f;border-color:#9c650f}
 #hn .tool-icon{width:72%;height:72%}
 @media(max-width:520px){#acts{width:calc(100% - 97px);gap:5px}#acts .a{min-height:72px}#acts .a .tool-icon{height:46px}}
+#st{isolation:isolate;overflow:hidden;background:linear-gradient(#bfe9ff 0 57%,#f5d79a 57%);padding:0}
+#startVehicles{position:absolute;inset:0;pointer-events:none;z-index:-1}
+.start-vehicle{position:absolute;width:clamp(70px,19vw,153px);height:auto;aspect-ratio:192/152;border-radius:24%;box-shadow:0 5px 0 #26334224;animation:float-vehicle 2.8s ease-in-out infinite alternate}
+.start-vehicle:nth-child(1){left:8%;top:19%;animation-delay:-.5s}
+.start-vehicle:nth-child(2){left:40%;top:13%;animation-delay:-1.7s}
+.start-vehicle:nth-child(3){right:8%;top:22%;animation-delay:-2.4s}
+.start-vehicle:nth-child(4){left:8%;bottom:22%;animation-delay:-1.9s}
+.start-vehicle:nth-child(5){left:40%;bottom:13%;animation-delay:-.9s}
+.start-vehicle:nth-child(6){right:8%;bottom:19%;animation-delay:-2.6s}
+#play{min-width:clamp(145px,35vw,250px);min-height:76px;box-shadow:0 7px 0 #b77916,0 14px 23px #6b4c302b}
+@keyframes float-vehicle{from{transform:translateY(-10px)}to{transform:translateY(10px)}}
+@media(prefers-reduced-motion:reduce){.start-vehicle{animation:none}}
 </style></head><body>
 <div id="bar" role="group" aria-label="Araç seçimi"></div><button class="b" id="snd" aria-label="Ses" aria-pressed="true">🔊</button><div id="towHint" role="status"></div><div id="acts" role="group" aria-label="Araç işlevleri"></div><button class="b" id="hn" aria-label="Korna"></button>
-<div class="ov on" id="st"><h1>🚧 İnşaat Araçları</h1><p>Üst sıradan aracını seç, alttaki düğmelerle kepçeyi, damperi veya diğer araç işlevlerini kullan.</p><p>Zemine basılı tutarak sür. Geri gitmek için aracın arkasındaki zemine basılı tut. Parmağını yana kaydırarak yön ver. Klavyede W/S veya ↑/↓ ile ileri–geri git.</p><button id="play">Oyna</button></div>
+<div class="ov on" id="st"><div id="startVehicles" aria-hidden="true"></div><button id="play">Oyna</button></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 const R_=Math.PI/2;
@@ -852,6 +864,9 @@ function buildVehiclePicker(){
         const image=new Image(192,152);
         image.alt='';image.draggable=false;image.src=R.domElement.toDataURL();
         button.append(image);
+        const startIcon=image.cloneNode();
+        startIcon.className='start-vehicle';
+        $('startVehicles').append(startIcon);
       } finally {
         scene.add(g);g.position.set(x,0,z);
       }
