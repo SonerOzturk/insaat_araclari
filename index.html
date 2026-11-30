@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Minik Sürücü</title>
+<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>İnşaat Araçları</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
 html,body{margin:0;height:100%;overflow:hidden;background:#bfe9ff;font-family:system-ui,sans-serif;touch-action:none}
@@ -21,9 +21,11 @@ canvas{display:block;width:100%;height:100%}
 #cols{display:flex;justify-content:center;gap:12px;flex-wrap:wrap;margin:8px 0 20px}
 .k{width:52px;height:52px;border-radius:50%;border:4px solid #fff;box-shadow:0 3px 0 #0003;cursor:pointer}
 #cl{font-size:30px;font-weight:800;padding:14px 40px;border:0;border-radius:40px;background:#3ecf5a;color:#fff}
-#bar{position:absolute;left:8px;right:8px;top:calc(8px + env(safe-area-inset-top));display:flex;gap:6px;overflow-x:auto;padding:4px;touch-action:pan-x;-webkit-overflow-scrolling:touch}#bar::-webkit-scrollbar{display:none}.v{flex:0 0 auto;border:0;border-radius:16px;background:#fff;box-shadow:0 3px 0 #0003;padding:5px 9px;font-size:22px;min-width:62px;cursor:pointer}.v small{display:block;font-size:11px;font-weight:700;margin-top:1px}.v.on{background:#ffd23f;transform:translateY(2px)}#snd{top:calc(92px + env(safe-area-inset-top));width:56px;height:56px;font-size:26px}#acts{position:absolute;left:12px;right:136px;bottom:calc(20px + env(safe-area-inset-bottom));display:flex;gap:10px;flex-wrap:wrap;pointer-events:none}.a{pointer-events:auto;border:0;border-radius:24px;background:#fff;box-shadow:0 4px 0 #0003;padding:8px 16px;font-size:18px;font-weight:700;display:flex;flex-direction:column;align-items:center;min-width:80px;cursor:pointer;touch-action:manipulation}.a b{font-size:30px}.a.on{background:#ffd23f}.a:active{transform:scale(.93)}</style></head><body>
-<div id="bar"></div><button class="b" id="snd">🔊</button><div id="acts"></div><button class="b" id="hn">📣</button>
-<div class="ov on" id="st"><h1>🚗 İnşaat Araçları</h1><button id="play">OYNA</button></div>
+#bar{position:absolute;left:8px;right:8px;top:calc(8px + env(safe-area-inset-top));display:flex;gap:6px;overflow-x:auto;padding:4px;touch-action:pan-x;-webkit-overflow-scrolling:touch}#bar::-webkit-scrollbar{display:none}.v{flex:0 0 auto;border:0;border-radius:16px;background:#fff;box-shadow:0 3px 0 #0003;padding:5px 9px;font-size:22px;min-width:62px;cursor:pointer}.v small{display:block;font-size:11px;font-weight:700;margin-top:1px}.v.on{background:#ffd23f;transform:translateY(2px)}#snd{top:calc(92px + env(safe-area-inset-top));width:56px;height:56px;font-size:26px}#acts{position:absolute;left:12px;right:136px;bottom:calc(20px + env(safe-area-inset-bottom));display:flex;gap:10px;flex-wrap:wrap;pointer-events:none}.a{pointer-events:auto;border:0;border-radius:24px;background:#fff;box-shadow:0 4px 0 #0003;padding:8px 16px;font-size:18px;font-weight:700;display:flex;flex-direction:column;align-items:center;min-width:80px;cursor:pointer;touch-action:manipulation}.a b{font-size:30px}.a.on{background:#ffd23f}.a:active{transform:scale(.93)}#st{padding-inline:20px;gap:16px;background:linear-gradient(#bfe9ff 0 58%,#f5d79a 58%)}#st h1{margin:0;font-size:clamp(32px,8vw,62px);color:#253246}#st p{max-width:32rem;margin:0;color:#253246;font-size:clamp(15px,3vw,19px);line-height:1.5}#play{background:#ffcc3d;color:#253246;box-shadow:0 6px 0 #bb801c;font-size:clamp(25px,6vw,38px);padding:.4em 1.4em;cursor:pointer}.v.on{outline:2px solid #754614;outline-offset:-2px}.b:focus-visible,.v:focus-visible,.a:focus-visible,#play:focus-visible{outline:3px solid #183c70;outline-offset:-3px}
+@media(max-width:520px){#hn{width:68px;height:68px;font-size:32px;right:10px}#acts{right:88px;gap:6px}.a{min-width:60px;padding:6px 9px;font-size:14px}.a b{font-size:23px}}
+</style></head><body>
+<div id="bar" role="group" aria-label="Araç seçimi"></div><button class="b" id="snd" aria-label="Ses" aria-pressed="true">🔊</button><div id="acts" role="group" aria-label="Araç işlevleri"></div><button class="b" id="hn" aria-label="Korna">📣</button>
+<div class="ov on" id="st"><h1>🚧 İnşaat Araçları</h1><p>Üst sıradan aracını seç, alttaki düğmelerle kepçeyi, damperi veya diğer araç işlevlerini kullan.</p><p>Sürmek için zemine basılı tut ya da ok tuşlarını veya WASD’yi kullan.</p><button id="play">Oyna</button></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 const R_=Math.PI/2;
@@ -348,18 +350,35 @@ function trkStep(dt){const st=trk.g.userData.st,q=st.pv.dmp;
 if(q&&q.ang>.6&&trk.load>0){const d=Math.min(trk.load,28*dt),h=trk.g.rotation.y,tx=trk.g.position.x,tz=trk.g.position.z;trk.load-=d;grains(tx-Math.sin(h)*2.5,groundH(tx,tz)+1.1,tz-Math.cos(h)*2.5,3,-Math.sin(h)*1.8,-Math.cos(h)*1.8);dust(tx-Math.sin(h)*3.9,.6,tz-Math.cos(h)*3.9,1,1);sandPut(tx-Math.sin(h)*3.9,tz-Math.cos(h)*3.9,1.6,d)}
 if(st.bed){const s=trk.load/TCAP;st.bed.visible=s>.01;st.bed.scale.set(1.4,.05+1.05*s,.8);st.bed.position.set(1.55,.1,0)}}
 function switchTo(i,first){if(fleet[i].towedBy){fleet[i].towedBy.tow=null;fleet[i].towedBy=null}if(!first){const F=fleet[ci];F.x=px;F.z=pz;F.hd=hd;F.y=y;F.tilt=tilt;F.susp=susp;F.sp=0}
-ci=i;const F=fleet[i];px=F.x;pz=F.z;hd=F.hd;y=F.y;tilt=F.tilt;susp=F.susp;sp=0;cur=F.d;me=F.g;touch=null;buildActs();document.querySelectorAll('#bar .v').forEach((b,k)=>b.classList.toggle('on',k==i))}
+ci=i;const F=fleet[i];px=F.x;pz=F.z;hd=F.hd;y=F.y;tilt=F.tilt;susp=F.susp;sp=0;cur=F.d;me=F.g;touch=null;buildActs();document.querySelectorAll('#bar .v').forEach((b,k)=>{b.classList.toggle('on',k===i);b.setAttribute('aria-pressed',String(k===i))})}
 const cv=R.domElement;cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);touch={x:e.clientX,y:e.clientY}});cv.addEventListener('pointermove',e=>{if(touch)touch={x:e.clientX,y:e.clientY}});['pointerup','pointercancel'].forEach(n=>cv.addEventListener(n,()=>touch=null));
+const driveKeys=new Set();
+const controls=new Map([
+  ['ArrowUp','up'],['ArrowDown','down'],['ArrowLeft','left'],['ArrowRight','right'],
+  ['KeyW','up'],['KeyS','down'],['KeyA','left'],['KeyD','right']
+]);
+window.addEventListener('keydown',event=>{
+  if(!controls.has(event.code)||$('st').classList.contains('on')||
+      (event.code.startsWith('Arrow')&&event.target.closest('#bar')))return;
+  event.preventDefault();
+  driveKeys.add(event.code);
+});
+window.addEventListener('keyup',event=>driveKeys.delete(event.code));
+function releaseDrive(){driveKeys.clear();touch=null}
+window.addEventListener('blur',releaseDrive);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)releaseDrive()});
+cv.addEventListener('lostpointercapture',()=>{touch=null});
 // ---- arayüz
 const SN={'Teleskobik vinç':'Tel. vinç','Beton Kırıcı':'Kırıcı','Asfalt silindiri':'Silindir','Kepçeli dozer':'Yükleyici'};
 VB.forEach((v,i)=>{const b=document.createElement('button');b.className='v';b.innerHTML=(EM[v.n]||'🚜')+'<small>'+(SN[v.n]||v.n)+'</small>';b.onclick=()=>switchTo(i);$('bar').appendChild(b)});
-$('play').onclick=()=>{ac=new(window.AudioContext||window.webkitAudioContext)();engine();$('st').classList.remove('on')};
+$('play').onclick=()=>{const Audio=window.AudioContext||window.webkitAudioContext;if(Audio){ac=new Audio();engine()}$('st').classList.remove('on')};
 $('hn').onclick=()=>{const f=[260,330,392,523,220][hn++%5];tone(f,.3,'square',.1);setTimeout(()=>tone(f*1.25,.3,'square',.1),160)};
-$('snd').onclick=()=>{on=!on;$('snd').textContent=on?'🔊':'🔇';if(!on)speechSynthesis.cancel()};
+$('snd').onclick=()=>{on=!on;$('snd').textContent=on?'🔊':'🔇';$('snd').setAttribute('aria-pressed',String(on));if(!on)window.speechSynthesis?.cancel()};
 switchTo(VB.findIndex(d=>d.n=='Kepçe'),true);
 // ---- döngü
 function tick(){requestAnimationFrame(tick);const dt=Math.min(Math.max(clock.getDelta(),.001),.05);time+=dt;const F=fleet[ci],k=cur.z||1,rv=F.r;let want=0,sA=null,yaw=0;
 if(touch){const v=new THREE.Vector3(px,y,pz).project(cam),dx=touch.x-(v.x*.5+.5)*innerWidth,dz=touch.y-(-v.y*.5+.5)*innerHeight,m=Math.hypot(dx,dz);if(m>28){sA=Math.atan2(dx,dz);want=Math.min(3+m/20,8)}}
+if(!touch&&driveKeys.size){const directions=new Set(Array.from(driveKeys,key=>controls.get(key)));const x=Number(directions.has('right'))-Number(directions.has('left')),z=Number(directions.has('down'))-Number(directions.has('up'));if(x||z){sA=Math.atan2(x,z);want=7}}
 if(sA!==null){const da=Math.atan2(Math.sin(sA-hd),Math.cos(sA-hd)),my=1.7-.11*Math.abs(sp);yaw=Math.max(-my,Math.min(my,da*4));hd+=yaw*dt;want*=1-.5*Math.min(1,Math.abs(da)/1.6)}
 if(F===trk)want*=1-.3*trk.load/TCAP;
 const psp=sp;if(want>0)sp+=(want-sp)*Math.min(1,dt*1.8);else sp*=Math.exp(-dt*3.5);
