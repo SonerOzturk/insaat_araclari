@@ -48,7 +48,7 @@ canvas{display:block;width:100%;height:100%}
 @media(max-width:520px){#acts{width:calc(100% - 97px);gap:5px}#acts .a{min-height:72px}#acts .a .tool-icon{height:46px}}
 </style></head><body>
 <div id="bar" role="group" aria-label="Araç seçimi"></div><button class="b" id="snd" aria-label="Ses" aria-pressed="true">🔊</button><div id="towHint" role="status"></div><div id="acts" role="group" aria-label="Araç işlevleri"></div><button class="b" id="hn" aria-label="Korna"></button>
-<div class="ov on" id="st"><h1>🚧 İnşaat Araçları</h1><p>Üst sıradan aracını seç, alttaki düğmelerle kepçeyi, damperi veya diğer araç işlevlerini kullan.</p><p>Zemine basılı tutarak sür. Klavyede W/S veya ↑/↓ ile ileri–geri git, A/D veya ←/→ ile dön.</p><button id="play">Oyna</button></div>
+<div class="ov on" id="st"><h1>🚧 İnşaat Araçları</h1><p>Üst sıradan aracını seç, alttaki düğmelerle kepçeyi, damperi veya diğer araç işlevlerini kullan.</p><p>Zemine basılı tutarak sür. Geri gitmek için aracın arkasına basılı tut. Klavyede W/S veya ↑/↓ ile ileri–geri git.</p><button id="play">Oyna</button></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 const R_=Math.PI/2;
@@ -438,7 +438,11 @@ function engine(){
   noise.connect(air);air.connect(airGain);airGain.connect(master);
   master.gain.value=0;master.connect(ac.destination);
   pulse.start();rumble.start();noise.start();
-  eng={pulse,rumble,lowpass,airGain,master};
+  const beeper=ac.createOscillator(),reverseGain=ac.createGain();
+  beeper.type='triangle';beeper.frequency.value=860;
+  reverseGain.gain.value=0;
+  beeper.connect(reverseGain);reverseGain.connect(ac.destination);beeper.start();
+  eng={pulse,rumble,lowpass,airGain,master,reverseGain};
 }
 function updateEngine(vehicle,speed){
   if(!eng)return;
@@ -456,7 +460,24 @@ function updateEngine(vehicle,speed){
 // ---- araç filosu: hepsi sahada, durumları saklanır
 let ci=0,me,cur,px=0,pz=0,y=0,tilt=0,hd=0,sp=0,touch=null,susp=0,fr=0;const clock=new THREE.Clock();
 const cargo=[];
-const fleet=VB.map((d,i)=>{const g=makeVeh(d);g.rotation.order='YXZ';const x=(i-(VB.length-1)/2)*6,z=-16;g.position.set(x,0,z);scene.add(g);return{d,g,x,z,hd:0,y:0,tilt:0,susp:0,sp:0,load:0,cargo:[],hold:null,tow:null,towedBy:null,r:1.2+.6*(d.z||1)}});
+const rearLampMounts={
+  Kamyon:[-2.59,.76,.64],Kepçe:[-1.83,1.27,.68],Pençeli:[-1.90,1.56,.60],
+  'Asfalt silindiri':[-2.06,1.07,.58],Forklift:[-1.66,1.17,.53],Çekici:[-2.59,.76,.64]
+};
+function addReverseLights(model,name){
+  const [rear,height,offset]=rearLampMounts[name];
+  const lens=new THREE.MeshStandardMaterial({color:'#87939d',emissive:'#f8fbff',emissiveIntensity:0});
+  const lensShape=new THREE.BoxGeometry(.27,.18,.10);
+  for(const side of [-1,1]){
+    const casing=bx(model,.33,.23,.10,'#232b30',side*offset,height,rear);
+    casing.castShadow=false;
+    const lamp=new THREE.Mesh(lensShape,lens);
+    lamp.position.set(side*offset,height+.015,rear-.065);
+    model.add(lamp);
+  }
+  return lens;
+}
+const fleet=VB.map((d,i)=>{const g=makeVeh(d),reverseLights=addReverseLights(g,d.n);g.rotation.order='YXZ';const x=(i-(VB.length-1)/2)*6,z=-16;g.position.set(x,0,z);scene.add(g);return{d,g,reverseLights,x,z,hd:0,y:0,tilt:0,susp:0,sp:0,load:0,cargo:[],hold:null,tow:null,towedBy:null,r:1.2+.6*(d.z||1)}});
 const TI=VB.findIndex(d=>d.n=='Kamyon'),trk=fleet[TI],TCAP=150,CB=26,bucketTip=new THREE.Vector3();
 const BT={'Kamyon':['tip'],'Kepçe':['dig','dump'],'Pençeli':['aup','adn','claw'],'Forklift':['fup','fdn'],'Çekici':['plat','tow']};
 const up='<path fill="#16834b" d="M52 5l11 13h-7v18h-8V18h-7z"/>';
@@ -698,10 +719,46 @@ if(n=='Asfalt silindiri'&&v.sp>.5){[-1.5,0,1.5].forEach(o=>sandFlat(v.x+fx*o,v.z
 function trkStep(dt){const st=trk.g.userData.st,q=st.pv.dmp;
 if(q&&q.ang>.6&&trk.load>0){const d=Math.min(trk.load,28*dt),h=trk.g.rotation.y,tx=trk.g.position.x,tz=trk.g.position.z;trk.load-=d;grains(tx-Math.sin(h)*2.5,groundH(tx,tz)+1.1,tz-Math.cos(h)*2.5,3,-Math.sin(h)*1.8,-Math.cos(h)*1.8);dust(tx-Math.sin(h)*3.9,.6,tz-Math.cos(h)*3.9,1,1);sandPut(tx-Math.sin(h)*3.9,tz-Math.cos(h)*3.9,1.6,d)}
 if(st.bed){const s=trk.load/TCAP;st.bed.visible=s>.01;st.bed.scale.set(1.4,.05+1.05*s,.8);st.bed.position.set(1.55,.1,0)}}
-function switchTo(i,first){$('towHint').textContent='';if(fleet[i].towedBy)detachTow(fleet[i].towedBy);if(!first){const F=fleet[ci];for(const id in HOLD)F.g.userData.st.flag[id]=false;F.x=px;F.z=pz;F.hd=hd;F.y=y;F.tilt=tilt;F.susp=susp;F.sp=0}
+let reverseSince=null;
+function updateReverseWarning(vehicle,reversing){
+  vehicle.reverseLights.emissiveIntensity=reversing?1.7:0;
+  if(reversing){
+    if(reverseSince===null)reverseSince=time;
+  }else reverseSince=null;
+  if(!eng)return;
+  const audible=on&&reverseSince!==null&&(time-reverseSince)% .82<.23;
+  eng.reverseGain.gain.setTargetAtTime(audible?.065:0,ac.currentTime,.015);
+}
+function switchTo(i,first){$('towHint').textContent='';if(fleet[i].towedBy)detachTow(fleet[i].towedBy);if(!first){const F=fleet[ci];updateReverseWarning(F,false);for(const id in HOLD)F.g.userData.st.flag[id]=false;F.x=px;F.z=pz;F.hd=hd;F.y=y;F.tilt=tilt;F.susp=susp;F.sp=0}
 ci=i;const F=fleet[i];px=F.x;pz=F.z;hd=F.hd;y=F.y;tilt=F.tilt;susp=F.susp;sp=0;cur=F.d;me=F.g;touch=null;buildActs();document.querySelectorAll('#bar .v').forEach((b,k)=>{b.classList.toggle('on',k===i);b.setAttribute('aria-pressed',String(k===i))})}
 for(const event of ['contextmenu','selectstart','dragstart'])document.addEventListener(event,e=>e.preventDefault());
-const cv=R.domElement;cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);touch={x:e.clientX,y:e.clientY}});cv.addEventListener('pointermove',e=>{if(touch)touch={x:e.clientX,y:e.clientY}});['pointerup','pointercancel'].forEach(n=>cv.addEventListener(n,()=>touch=null));
+const cv=R.domElement;
+const rearRay=new THREE.Raycaster(),rearPointer=new THREE.Vector2();
+const rearInverse=new THREE.Matrix4(),rearBox=new THREE.Box3();
+function isRearTouch(clientX,clientY,vehicle){
+  const rect=cv.getBoundingClientRect();
+  rearPointer.set(2*(clientX-rect.left)/rect.width-1,1-2*(clientY-rect.top)/rect.height);
+  rearRay.setFromCamera(rearPointer,cam);
+  vehicle.g.updateWorldMatrix(true,false);
+  rearInverse.copy(vehicle.g.matrixWorld).invert();
+  const rear=rearLampMounts[vehicle.d.n][0];
+  rearBox.min.set(-1.52,-.12,rear-.75);
+  rearBox.max.set(1.52,2.2,rear+1.1);
+  return rearRay.ray.applyMatrix4(rearInverse).intersectsBox(rearBox);
+}
+cv.addEventListener('pointerdown',event=>{
+  if(event.button!==0||touch)return;
+  cv.setPointerCapture(event.pointerId);
+  touch={id:event.pointerId,x:event.clientX,y:event.clientY,
+    reverse:isRearTouch(event.clientX,event.clientY,fleet[ci])};
+});
+cv.addEventListener('pointermove',event=>{
+  if(touch?.id!==event.pointerId)return;
+  touch.x=event.clientX;touch.y=event.clientY;
+});
+for(const type of ['pointerup','pointercancel','lostpointercapture']){
+  cv.addEventListener(type,event=>{if(touch?.id===event.pointerId)touch=null});
+}
 const driveKeys=new Set();
 const controls=new Map([
   ['ArrowUp','up'],['ArrowDown','down'],['ArrowLeft','left'],['ArrowRight','right'],
@@ -714,10 +771,10 @@ window.addEventListener('keydown',event=>{
   driveKeys.add(event.code);
 });
 window.addEventListener('keyup',event=>driveKeys.delete(event.code));
-function releaseDrive(){driveKeys.clear();touch=null;for(const id in HOLD)me.userData.st.flag[id]=false;refresh()}
+function releaseDrive(){driveKeys.clear();touch=null;sp=0;updateReverseWarning(fleet[ci],false);for(const id in HOLD)me.userData.st.flag[id]=false;refresh()}
 window.addEventListener('blur',releaseDrive);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)releaseDrive()});
-cv.addEventListener('lostpointercapture',()=>{touch=null});
+
 // ---- arayüz
 function buildVehiclePicker(){
   const studio=new THREE.Scene(),camera=new THREE.PerspectiveCamera(35,1.6,.1,80);
@@ -763,7 +820,8 @@ $('snd').onclick=()=>{on=!on;$('snd').textContent=on?'🔊':'🔇';$('snd').setA
 switchTo(VB.findIndex(d=>d.n=='Kepçe'),true);
 // ---- döngü
 function tick(){requestAnimationFrame(tick);const dt=Math.min(Math.max(clock.getDelta(),.001),.05);time+=dt;const F=fleet[ci],k=cur.z||1,rv=F.r,previousHeading=hd;let want=0,sA=null,yaw=0;
-if(touch){const v=new THREE.Vector3(px,y,pz).project(cam),dx=touch.x-(v.x*.5+.5)*innerWidth,dz=touch.y-(-v.y*.5+.5)*innerHeight,m=Math.hypot(dx,dz);if(m>28){sA=Math.atan2(dx,dz);want=Math.min(3+m/20,8)}}
+if(touch?.reverse)want=-4;
+else if(touch){const v=new THREE.Vector3(px,y,pz).project(cam),dx=touch.x-(v.x*.5+.5)*innerWidth,dz=touch.y-(-v.y*.5+.5)*innerHeight,m=Math.hypot(dx,dz);if(m>28){sA=Math.atan2(dx,dz);want=Math.min(3+m/20,8)}}
 if(!touch&&driveKeys.size){
   const directions=new Set(Array.from(driveKeys,key=>controls.get(key)));
   const steer=Number(directions.has('right'))-Number(directions.has('left'));
@@ -805,7 +863,7 @@ if(F.tow&&canMove){
 }
 const towing=fleet.find(v=>v.tow);
 if(towing)drawTow(towing);
-fleet.forEach(v=>{stepSt(v.g,dt);vehStep(v,dt)});cargoStep(dt);trkStep(dt);relaxStep();dustStep(dt);grainStep(dt);if(sp>3&&fr%3==0)dust(px-fx*2.2,groundH(px,pz)+.25,pz-fz*2.2,1,.8);updateEngine(F,Math.min(Math.abs(sp),8));
+fleet.forEach(v=>{stepSt(v.g,dt);vehStep(v,dt)});cargoStep(dt);trkStep(dt);relaxStep();dustStep(dt);grainStep(dt);if(Math.abs(sp)>3&&fr%3==0)dust(px-fx*2.2,groundH(px,pz)+.25,pz-fz*2.2,1,.8);updateEngine(F,Math.min(Math.abs(sp),8));updateReverseWarning(F,want<0||sp<-.15);
 let n=0;for(const q of dirty){if(n++<14){updChunk(chunks[q]);dirty.delete(q)}}
 const cd=13+3*k,dp=new THREE.Vector3(px,12+3*k+y*.8,pz+cd);cam.position.lerp(dp,Math.min(1,dt*6));const ex=cam.position.clone().sub(dp);if(ex.length()>3)cam.position.copy(dp).add(ex.setLength(3));cam.lookAt(px,y*.8,pz);sun.position.set(px+30,60,pz+20);sun.target.position.set(px,0,pz);R.render(scene,cam)}
 tick();
