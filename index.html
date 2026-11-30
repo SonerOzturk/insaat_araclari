@@ -32,7 +32,7 @@ canvas{display:block;width:100%;height:100%}
 @media(max-width:520px){#hn{width:68px;height:68px;font-size:32px;right:10px}#acts{right:88px;gap:6px}.a{min-width:60px;padding:6px 9px;font-size:14px}.a b{font-size:23px}}
 #towHint{position:absolute;bottom:calc(126px + env(safe-area-inset-bottom));left:12px;max-width:calc(100% - 24px);padding:6px 10px;border-radius:8px;background:#fff;color:#253246;font-weight:700;pointer-events:none}#towHint:empty{display:none}
 #bar{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;overflow:visible;max-width:660px;margin-inline:auto;touch-action:manipulation}
-#bar .v{min-width:0;padding:4px 1px 5px}.v img{display:block;width:100%;height:clamp(24px,8vw,48px);object-fit:contain;pointer-events:none;-webkit-user-drag:none}
+#bar .v{min-width:0;padding:2px 2px 5px}.v img{display:block;width:100%;height:auto;aspect-ratio:192/152;max-height:72px;object-fit:contain;border-radius:10px;pointer-events:none;-webkit-user-drag:none}
 .v small{font-size:clamp(8px,2.3vw,12px);line-height:1.15}
 #snd{top:calc(92px + env(safe-area-inset-top))}
 .tool-icon{display:block;width:32px;height:32px;pointer-events:none;color:#25333b}
@@ -651,9 +651,30 @@ function drawTow(v){
   towBar.quaternion.setFromUnitVectors(towUp,towDelta.normalize());
   towBar.visible=true;
 }
+function cargoGroundHeight(item){
+  const {position,rotation}=item.g;
+  if(item.kind!=='log')return groundH(position.x,position.z);
+  const half=item.length*.48,dx=Math.sin(rotation.y),dz=Math.cos(rotation.y);
+  const rear=groundH(position.x-dx*half,position.z-dz*half);
+  const front=groundH(position.x+dx*half,position.z+dz*half);
+  const rise=(front-rear)/(2*half);
+  rotation.order='YXZ';
+  rotation.x=-Math.atan(rise);
+  let support=-Infinity;
+  for(let i=-4;i<=4;i++){
+    const along=half*i/4;
+    support=Math.max(support,groundH(position.x+dx*along,position.z+dz*along)-rise*along);
+  }
+  return support+item.r;
+}
 function cargoStep(dt){
-for(const it of cargo){if(it.s=='carried'){const v=it.by,P=v.g.userData.st.pv;v.g.updateMatrixWorld(true);if(it.kind=='pallet'){it.g.position.copy(P.fork.p.localToWorld(new V3(.23,-.34,0)));it.g.rotation.y=v.hd}else{it.g.position.copy(P.bkt.p.localToWorld(new V3(0,-.48,0)));it.g.rotation.y=v.hd}}
-else if(it.s=='falling'){it.vy-=9*dt;const p=it.g.position;p.x+=it.hx*dt;p.z+=it.hz*dt;it.hx*=.96;it.hz*=.96;p.y+=it.vy*dt;const gy=groundH(p.x,p.z)+it.r;if(p.y<=gy){p.y=gy;it.s='ground'}}}
+for(const it of cargo){if(it.s=='carried'){const v=it.by,P=v.g.userData.st.pv;v.g.updateMatrixWorld(true);if(it.kind=='pallet'){it.g.position.copy(P.fork.p.localToWorld(new V3(.23,-.34,0)));it.g.rotation.y=v.hd}else{it.g.position.copy(P.bkt.p.localToWorld(new V3(0,-.48,0)));it.g.rotation.set(0,v.hd,0)}}
+else if(it.s==='ground'&&it.kind==='log'){
+  const floor=cargoGroundHeight(it);
+  if(it.g.position.y>floor+.015){it.s='falling';it.vy=0;it.hx=it.hz=0}
+  else it.g.position.y=floor;
+}
+else if(it.s=='falling'){it.vy-=9*dt;const p=it.g.position;p.x+=it.hx*dt;p.z+=it.hz*dt;it.hx*=.96;it.hz*=.96;p.y+=it.vy*dt;const gy=cargoGroundHeight(it);if(p.y<=gy){p.y=gy;it.s='ground'}}}
 const D=trk.g.userData.st.pv.dmp,ang=D?D.ang:0;
 for(const it of trk.cargo.slice()){if(ang>.3){it.vx-=(6*Math.sin(ang)-.8)*dt;it.sx+=it.vx*dt;it.g.position.x=it.sx;
  if(it.sx<-.2){trk.g.updateMatrixWorld(true);const w=new V3();it.g.getWorldPosition(w);D.p.remove(it.g);scene.add(it.g);it.g.position.copy(w);const h=trk.g.rotation.y;it.g.rotation.set(0,h+(it.kind=='log'?Math.PI/2:0),0);it.s='falling';it.vy=0;it.hx=-Math.sin(h)*2.2;it.hz=-Math.cos(h)*2.2;trk.cargo.splice(trk.cargo.indexOf(it),1)}}else it.vx=0}}
@@ -673,6 +694,7 @@ const dumpMotion=[
   [1.76,.40,.72,1.20],
   [2.45,0,0,0]
 ];
+const toothDirection=new THREE.Vector3(),cutHeading=new THREE.Vector3();
 function stepExcavator(v,dt){
   const st=v.g.userData.st,{pv:rig,ld:motion}=st;
   const digging=motion.m==='dig',frames=digging?digMotion:dumpMotion;
@@ -689,6 +711,19 @@ function stepExcavator(v,dt){
     joint.ang=joint.tgt=joint.p.rotation.z=angle;
   });
 
+  if(digging&&t>=1.05&&t<2.70){
+    const tip=rig.bkt.p.localToWorld(bucketTip.set(-.97,-.13,0));
+    cutHeading.set(-Math.sin(v.hd),0,-Math.cos(v.hd));
+    const ahead=groundH(tip.x+cutHeading.x*.45,tip.z+cutHeading.z*.45);
+    const behind=groundH(tip.x-cutHeading.x*.45,tip.z-cutHeading.z*.45);
+    const slope=Math.atan2(ahead-behind,.90);
+    toothDirection.set(-.18,.045,0).transformDirection(rig.bkt.p.matrixWorld);
+    const current=Math.atan2(toothDirection.y,toothDirection.dot(cutHeading));
+    const weight=Math.min(1,(t-1.05)/.15,(2.70-t)/.35);
+    const delta=current-slope+Math.PI/4;
+    const correction=weight*Math.atan2(Math.sin(delta),Math.cos(delta));
+    rig.bkt.ang=rig.bkt.tgt=rig.bkt.p.rotation.z+=correction;
+  }
   const tip=rig.bkt.p.localToWorld(bucketTip.set(-.97,-.13,0));
   const surface=groundH(tip.x,tip.z);
   if(digging&&t>=1.2&&t<=2.35&&tip.y<=surface+.32){
@@ -777,15 +812,15 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)releaseDriv
 
 // ---- arayüz
 function buildVehiclePicker(){
-  const studio=new THREE.Scene(),camera=new THREE.PerspectiveCamera(35,1.6,.1,80);
-  studio.background=new THREE.Color('#e7eef2');
+  const studio=new THREE.Scene(),camera=new THREE.OrthographicCamera(-1,1,1,-1,.1,100);
+  const iconBackgrounds=['#d8edff','#fff0b9','#d6f5ea','#ffe6c8','#f2e2ff','#ffdcd7'];
   studio.add(new THREE.HemisphereLight('#fff','#a3a9ad',1.1));
   const key=new THREE.DirectionalLight('#fff3df',1.2);
   key.position.set(4,7,5);studio.add(key);
-  const size=new V3(),center=new V3(),view=new V3(1,.58,1.35).normalize();
+  const corner=new V3(),center=new V3(),view=new V3(1.55,.68,1.1).normalize();
   const pixelRatio=R.getPixelRatio();
   R.setPixelRatio(1);
-  R.setSize(160,100,false);
+  R.setSize(192,152,false);
   try {
     fleet.forEach(({d,g,x,z},i)=>{
       const button=document.createElement('button'),label=document.createElement('small');
@@ -795,11 +830,26 @@ function buildVehiclePicker(){
       studio.add(g);g.position.set(0,0,0);
       try {
         const bounds=new THREE.Box3().setFromObject(g);
-        bounds.getCenter(center);bounds.getSize(size);
-        camera.position.copy(center).addScaledVector(view,size.length()*1.7);
+        bounds.getCenter(center);
+        camera.position.copy(center).addScaledVector(view,20);
         camera.lookAt(center);
+        camera.updateMatrixWorld();
+        let minX=Infinity,maxX=-Infinity,minY=Infinity,maxY=-Infinity;
+        for(const x of [bounds.min.x,bounds.max.x])
+          for(const y of [bounds.min.y,bounds.max.y])
+            for(const z of [bounds.min.z,bounds.max.z]){
+              corner.set(x,y,z).applyMatrix4(camera.matrixWorldInverse);
+              minX=Math.min(minX,corner.x);maxX=Math.max(maxX,corner.x);
+              minY=Math.min(minY,corner.y);maxY=Math.max(maxY,corner.y);
+            }
+        const aspect=192/152,halfH=.53*Math.max(maxY-minY,(maxX-minX)/aspect);
+        const midX=(minX+maxX)/2,midY=(minY+maxY)/2;
+        camera.left=midX-halfH*aspect;camera.right=midX+halfH*aspect;
+        camera.bottom=midY-halfH;camera.top=midY+halfH;
+        camera.updateProjectionMatrix();
+        studio.background=new THREE.Color(iconBackgrounds[i]);
         R.render(studio,camera);
-        const image=new Image(64,40);
+        const image=new Image(192,152);
         image.alt='';image.draggable=false;image.src=R.domElement.toDataURL();
         button.append(image);
       } finally {
