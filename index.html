@@ -48,7 +48,7 @@ canvas{display:block;width:100%;height:100%}
 @media(max-width:520px){#acts{width:calc(100% - 97px);gap:5px}#acts .a{min-height:72px}#acts .a .tool-icon{height:46px}}
 </style></head><body>
 <div id="bar" role="group" aria-label="Araç seçimi"></div><button class="b" id="snd" aria-label="Ses" aria-pressed="true">🔊</button><div id="towHint" role="status"></div><div id="acts" role="group" aria-label="Araç işlevleri"></div><button class="b" id="hn" aria-label="Korna"></button>
-<div class="ov on" id="st"><h1>🚧 İnşaat Araçları</h1><p>Üst sıradan aracını seç, alttaki düğmelerle kepçeyi, damperi veya diğer araç işlevlerini kullan.</p><p>Zemine basılı tutarak sür. Geri gitmek için aracın arkasına basılı tut. Klavyede W/S veya ↑/↓ ile ileri–geri git.</p><button id="play">Oyna</button></div>
+<div class="ov on" id="st"><h1>🚧 İnşaat Araçları</h1><p>Üst sıradan aracını seç, alttaki düğmelerle kepçeyi, damperi veya diğer araç işlevlerini kullan.</p><p>Zemine basılı tutarak sür. Geri gitmek için aracın arkasındaki zemine basılı tut. Parmağını yana kaydırarak yön ver. Klavyede W/S veya ↑/↓ ile ileri–geri git.</p><button id="play">Oyna</button></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 const R_=Math.PI/2;
@@ -734,23 +734,23 @@ ci=i;const F=fleet[i];px=F.x;pz=F.z;hd=F.hd;y=F.y;tilt=F.tilt;susp=F.susp;sp=0;c
 for(const event of ['contextmenu','selectstart','dragstart'])document.addEventListener(event,e=>e.preventDefault());
 const cv=R.domElement;
 const rearRay=new THREE.Raycaster(),rearPointer=new THREE.Vector2();
-const rearInverse=new THREE.Matrix4(),rearBox=new THREE.Box3();
-function isRearTouch(clientX,clientY,vehicle){
+const drivePlane=new THREE.Plane(new THREE.Vector3(0,1,0),0),drivePoint=new THREE.Vector3();
+function groundDirection(x,zScreen){
   const rect=cv.getBoundingClientRect();
-  rearPointer.set(2*(clientX-rect.left)/rect.width-1,1-2*(clientY-rect.top)/rect.height);
+  rearPointer.set(2*(x-rect.left)/rect.width-1,1-2*(zScreen-rect.top)/rect.height);
   rearRay.setFromCamera(rearPointer,cam);
-  vehicle.g.updateWorldMatrix(true,false);
-  rearInverse.copy(vehicle.g.matrixWorld).invert();
-  const rear=rearLampMounts[vehicle.d.n][0];
-  rearBox.min.set(-1.52,-.12,rear-.75);
-  rearBox.max.set(1.52,2.2,rear+1.1);
-  return rearRay.ray.applyMatrix4(rearInverse).intersectsBox(rearBox);
+  drivePlane.constant=-y;
+  if(!rearRay.ray.intersectPlane(drivePlane,drivePoint))return null;
+  const dx=drivePoint.x-px,dz=drivePoint.z-pz;
+  return Math.hypot(dx,dz)>.4?Math.atan2(dx,dz):null;
 }
 cv.addEventListener('pointerdown',event=>{
   if(event.button!==0||touch)return;
   cv.setPointerCapture(event.pointerId);
   touch={id:event.pointerId,x:event.clientX,y:event.clientY,
-    reverse:isRearTouch(event.clientX,event.clientY,fleet[ci])};
+    reverse:false};
+  const angle=groundDirection(touch.x,touch.y);
+  touch.reverse=angle!==null&&Math.cos(angle-hd)<-.25;
 });
 cv.addEventListener('pointermove',event=>{
   if(touch?.id!==event.pointerId)return;
@@ -820,7 +820,10 @@ $('snd').onclick=()=>{on=!on;$('snd').textContent=on?'🔊':'🔇';$('snd').setA
 switchTo(VB.findIndex(d=>d.n=='Kepçe'),true);
 // ---- döngü
 function tick(){requestAnimationFrame(tick);const dt=Math.min(Math.max(clock.getDelta(),.001),.05);time+=dt;const F=fleet[ci],k=cur.z||1,rv=F.r,previousHeading=hd;let want=0,sA=null,yaw=0;
-if(touch?.reverse)want=-4;
+if(touch?.reverse){
+  const angle=groundDirection(touch.x,touch.y);
+  if(angle!==null){sA=angle+Math.PI;want=-4}
+}
 else if(touch){const v=new THREE.Vector3(px,y,pz).project(cam),dx=touch.x-(v.x*.5+.5)*innerWidth,dz=touch.y-(-v.y*.5+.5)*innerHeight,m=Math.hypot(dx,dz);if(m>28){sA=Math.atan2(dx,dz);want=Math.min(3+m/20,8)}}
 if(!touch&&driveKeys.size){
   const directions=new Set(Array.from(driveKeys,key=>controls.get(key)));
