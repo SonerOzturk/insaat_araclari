@@ -39,6 +39,13 @@ canvas{display:block;width:100%;height:100%}
 #hn{display:grid;place-items:center}#hn .tool-icon{width:50%;height:50%}
 @media (max-width:520px){.tool-icon{width:26px;height:26px}}
 
+#acts{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);right:auto;width:min(370px,calc(100% - 128px));gap:8px}
+#acts .a{min-width:0;min-height:84px;padding:5px 2px;border:2px solid #fff;background:#fff8e8;border-radius:18px;justify-content:center;touch-action:none}
+#acts .a .tool-icon{width:min(70px,100%);height:53px}
+#acts .a span{font-size:clamp(9px,2.6vw,13px);line-height:1.05}
+#acts .a.on,#acts .a:active{background:#ffd75f;border-color:#9c650f}
+#hn .tool-icon{width:72%;height:72%}
+@media(max-width:520px){#acts{width:calc(100% - 97px);gap:5px}#acts .a{min-height:72px}#acts .a .tool-icon{height:46px}}
 </style></head><body>
 <div id="bar" role="group" aria-label="Araç seçimi"></div><button class="b" id="snd" aria-label="Ses" aria-pressed="true">🔊</button><div id="towHint" role="status"></div><div id="acts" role="group" aria-label="Araç işlevleri"></div><button class="b" id="hn" aria-label="Korna"></button>
 <div class="ov on" id="st"><h1>🚧 İnşaat Araçları</h1><p>Üst sıradan aracını seç, alttaki düğmelerle kepçeyi, damperi veya diğer araç işlevlerini kullan.</p><p>Zemine basılı tutarak sür. Klavyede W/S veya ↑/↓ ile ileri–geri git, A/D veya ←/→ ile dön.</p><button id="play">Oyna</button></div>
@@ -452,24 +459,30 @@ const cargo=[];
 const fleet=VB.map((d,i)=>{const g=makeVeh(d);g.rotation.order='YXZ';const x=(i-(VB.length-1)/2)*6,z=-16;g.position.set(x,0,z);scene.add(g);return{d,g,x,z,hd:0,y:0,tilt:0,susp:0,sp:0,load:0,cargo:[],hold:null,tow:null,towedBy:null,r:1.2+.6*(d.z||1)}});
 const TI=VB.findIndex(d=>d.n=='Kamyon'),trk=fleet[TI],TCAP=150,CB=26,bucketTip=new THREE.Vector3();
 const BT={'Kamyon':['tip'],'Kepçe':['dig','dump'],'Pençeli':['aup','adn','claw'],'Forklift':['fup','fdn'],'Çekici':['plat','tow']};
-const bucketSymbol='<path d="M4 12h10l4 4-3 4H8l-4-5z M8 20v2m4-2v2"/>';
-const upArrow='M12 14V3m-4 4 4-4 4 4',downArrow='M12 3v11m-4-4 4 4 4-4';
+const up='<path fill="#16834b" d="M52 5l11 13h-7v18h-8V18h-7z"/>';
+const down='<path fill="#1968ba" d="M48 10h8v18h7L52 42 41 28h7z"/>';
+const scoop='<path fill="#ffca42" d="M8 24l16 5 13-10 2 16-8 9H18L8 34z"/>';
+const toyTruck='<path fill="#ffca42" d="M6 38h33V24h13l10 12v12H6z"/><path fill="#bee4ff" d="M44 28h6l7 8H44z"/><circle cx="17" cy="49" r="6" fill="#293a47"/><circle cx="51" cy="49" r="6" fill="#293a47"/>';
+function liftIcon(fork,raised){
+  const y=raised?15:29;
+  const part=fork
+    ? '<path fill="none" stroke-width="4" d="M23 '+(y+14)+'h17"/><rect x="25" y="'+y+'" width="15" height="14" rx="2" fill="#c88348"/>'
+    : '<path fill="none" stroke-width="7" d="M18 41l13 '+(y-41)+' 7 4"/><path fill="none" stroke-width="3" stroke="#ffca42" d="M18 41l13 '+(y-41)+' 7 4"/><path fill="none" d="M38 '+(y+4)+'v6m-5 6 5-6 5 6"/>';
+  return '<path fill="#ffca42" d="M5 45V33h12l5 12z"/><rect x="4" y="45" width="25" height="9" rx="4" fill="#293a47"/>'+ (fork?'<path d="M22 15v33" stroke-width="4"/>':'')+part+(raised?up:down);
+}
 const actionIcons={
-  dig:bucketSymbol+'<path d="M20 3v8m-3-3 3 3 3-3"/>',
-  dump:'<path d="m4 4 10 4 2 5-5 3-6-3-2-6z M19 14h.1m1 4h.1m-3 3h.1"/>',
-  horn:'<path d="M3 10v4h4l8 5V5l-8 5z M18 9a4 4 0 0 1 0 6m2-8a7 7 0 0 1 0 10"/>',
-  tip:'<path d="m3 12 11-8 2 4-12 8z M3 18h18 M17 18v-6h3l2 3v3"/><circle cx="7" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/>',
-  plat:'<path d="m3 14 12-6m-3 0 3 0-1 3m2 7v-6h4l2 3v3H3"/><circle cx="7" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/>',
-  claw:'<path d="M12 2v7m0 0-5 3-2 6 3 3m4-12 5 3 2 6-3 3"/>',
-  tow:'<path d="M12 2v9a5 5 0 1 1-5 5v-2m-3 2 3-3 3 3"/>',
-  aup:'<path d="'+upArrow+' M4 21l4-4 5 2 5-3"/>',
-  adn:'<path d="'+downArrow+' M4 21l4-4 5 2 5-3"/>',
-  fup:'<path d="'+upArrow+' M5 16v4h14"/>',
-  fdn:'<path d="'+downArrow+' M5 16v4h14"/>'
+  aup:liftIcon(false,true),adn:liftIcon(false,false),fup:liftIcon(true,true),fdn:liftIcon(true,false),
+  dig:'<path fill="#ae693b" d="M4 47l12-5 12 3 12-3 12 6v6H4z"/>'+scoop+down,
+  dump:'<g transform="translate(1 -11) rotate(35 24 29)">'+scoop+'</g><path fill="#ae693b" d="m29 34 5-2 4 5-6 3zm12 8 5-2 4 5-6 3zM17 53l12-4 9 2 10-2 9 5z"/>',
+  horn:'<path fill="#ffca42" d="M7 24h12l19-12v36L19 36H7z"/><path fill="none" stroke="#1968ba" stroke-width="4" d="M45 21q10 9 0 18m8-25q16 16 0 32"/>',
+  tip:toyTruck+'<path fill="#d97731" d="m8 35 26-19 8 10-27 18z"/>'+up,
+  plat:toyTruck+'<path fill="none" stroke-width="6" d="m8 40 29-17"/>'+up,
+  claw:'<rect x="11" y="34" width="46" height="14" rx="6" fill="#ad6637"/><circle cx="51" cy="41" r="5" fill="#eab479"/><path fill="none" stroke-width="5" d="M34 7v13m0 0-13 8-3 11 7 7m9-26 13 8 3 11-7 7"/>',
+  tow:'<path fill="none" stroke-width="7" d="M36 8v20a12 12 0 1 1-12 12v-7"/><path fill="none" stroke="#1968ba" stroke-width="5" d="m16 39 8-8 8 8"/>'
 };
 const actionLabels={tip:'Damper',plat:'Platform',dig:'Kaz',dump:'Boşalt',aup:'Kolu kaldır',adn:'Kolu indir',claw:'Tut',fup:'Kaldır',fdn:'İndir',tow:'Çek'};
 function actionIcon(id){
-  return '<svg class="tool-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+actionIcons[id]+'</svg>';
+  return '<svg class="tool-icon" aria-hidden="true" viewBox="0 0 68 60" fill="none"><g stroke="#233746" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">'+actionIcons[id]+'</g></svg>';
 }
 const TG={tip:['dmp',.95],plat:['plat',.5]},HOLD={fup:1,fdn:1,aup:1,adn:1};
 function act(id){const st=me.userData.st,P=st.pv,F=st.flag,v=fleet[ci];
@@ -486,7 +499,7 @@ else if(id==='claw'&&P.bkt){
 }
 else if(id=='tow')towToggle(v)}
 function refresh(){const st=me.userData.st,P=st.pv,v=fleet[ci];document.querySelectorAll('#acts .a').forEach(b=>{const id=b.dataset.id,t=TG[id];b.classList.toggle('on',t?!!(P[t[0]]&&P[t[0]].tgt):id=='claw'?!!(P.bkt&&P.bkt.tgt>.3):id=='tow'?!!v.tow:!!st.flag[id])})}
-function buildActs(){const c=$('acts');c.innerHTML='';(BT[cur.n]||[]).forEach(id=>{const b=document.createElement('button');b.className='a';b.dataset.id=id;b.innerHTML=actionIcon(id)+actionLabels[id];
+function buildActs(){const c=$('acts');c.innerHTML='';(BT[cur.n]||[]).forEach(id=>{const b=document.createElement('button');b.className='a';b.dataset.id=id;b.type='button';b.setAttribute('aria-label',actionLabels[id]);b.innerHTML=actionIcon(id)+'<span>'+actionLabels[id]+'</span>';
 if(HOLD[id]){
   const state=me.userData.st;
   const set=f=>{state.flag[id]=f;b.classList.toggle('on',f)};
