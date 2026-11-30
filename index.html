@@ -228,15 +228,68 @@ function updChunk(c){
   }
   c.g.attributes.position.needsUpdate=c.g.attributes.normal.needsUpdate=true;
 }
-const mounds=(L)=>(x,z)=>L.reduce((s,[cx,cz,r,h])=>s+h*Math.pow(Math.max(0,1-Math.hypot(x-cx,z-cz)/r),1.5),0);
-const mA=mounds([[-37,22,6,3],[-25,30,5,2.6],[-33,36,5,2],[-19,20,4,2]]),mB=mounds([[24,26,9,4],[14,18,5,1.5]]);
-for(let j=0;j<GN;j++)for(let i=0;i<GN;i++)GH[gi(i,j)]=mA(GO+i,GO+j)+mB(GO+i,GO+j);
-const sandMaterial=new THREE.MeshLambertMaterial({color:sandColor});
-for(let cj=0;cj<NC;cj++)for(let ci=0;ci<NC;ci++){const n=(CH+1)*(CH+1),pos=new Float32Array(n*3),nor=new Float32Array(n*3),idx=[];
-for(let b=0;b<=CH;b++)for(let a=0;a<=CH;a++){const q=b*(CH+1)+a;pos[q*3]=GO+Math.min(GN-1,ci*CH+a);pos[q*3+2]=GO+Math.min(GN-1,cj*CH+b);if(a<CH&&b<CH)idx.push(q,q+CH+1,q+1,q+1,q+CH+1,q+CH+2)}
-const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('normal',new THREE.BufferAttribute(nor,3));g.setIndex(idx);
+// Each pile uses the same height field as digging and dumping.
+const sandPiles=[
+  [-13,-3,5.5,4.5,2.3,.70],[2,-2,7.0,5.5,3.0,-.30],[16,0,4.0,3.5,1.5,.45],
+  [-37,22,7.0,6.0,3.2,.60],[-27,29,6.0,5.0,2.5,-.20],[-34,37,5.0,4.5,2.1,.40],
+  [24,26,10.0,7.5,4.2,-.55],[14,18,5.5,4.0,1.7,.35],[37,33,5.0,4.5,2.0,.60]
+].map(([x,z,rx,rz,height,angle])=>({x,z,rx,rz,height,cos:Math.cos(angle),sin:Math.sin(angle)}));
+function initialSandHeight(x,z){
+  let height=0;
+  for(const pile of sandPiles){
+    const dx=x-pile.x,dz=z-pile.z;
+    const u=(dx*pile.cos+dz*pile.sin)/pile.rx;
+    const v=(-dx*pile.sin+dz*pile.cos)/pile.rz;
+    const t=Math.max(0,1-Math.hypot(u,v));
+    height+=pile.height*t*t*(3-2*t);
+  }
+  return height;
+}
+for(let j=0;j<GN;j++)for(let i=0;i<GN;i++)GH[gi(i,j)]=initialSandHeight(GO+i,GO+j);
+
+function makeSandTexture(){
+  const tile=document.createElement('canvas'),size=256;
+  tile.width=tile.height=size;
+  const ctx=tile.getContext('2d'),pixels=ctx.createImageData(size,size);
+  let seed=8273;
+  function randomGrain(){
+    seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+    return seed/4294967296;
+  }
+  const gridSize=16,patches=Array.from({length:gridSize*gridSize},randomGrain);
+  const patch=(x,y)=>patches[(y%gridSize)*gridSize+x%gridSize];
+  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+    const gx=x*gridSize/size,gy=y*gridSize/size,ix=Math.floor(gx),iy=Math.floor(gy);
+    const fx=gx-ix,fy=gy-iy,u=fx*fx*(3-2*fx),v=fy*fy*(3-2*fy);
+    const low=patch(ix,iy)*(1-u)+patch(ix+1,iy)*u;
+    const high=patch(ix,iy+1)*(1-u)+patch(ix+1,iy+1)*u;
+    const patchTone=low*(1-v)+high*v,grain=randomGrain();
+    const fleck=grain<.06?-33:grain>.95?18:0;
+    const shade=216+(patchTone-.5)*30+(grain-.5)*38+fleck;
+    const offset=(y*size+x)*4;
+    pixels.data[offset]=shade;
+    pixels.data[offset+1]=shade-2;
+    pixels.data[offset+2]=shade-5;
+    pixels.data[offset+3]=255;
+  }
+  ctx.putImageData(pixels,0,0);
+  const texture=new THREE.CanvasTexture(tile);
+  texture.wrapS=texture.wrapT=THREE.RepeatWrapping;
+  texture.anisotropy=Math.min(4,R.capabilities.getMaxAnisotropy());
+  return texture;
+}
+const sandTexture=makeSandTexture();
+const sandMaterial=new THREE.MeshLambertMaterial({color:sandColor,map:sandTexture});
+for(let cj=0;cj<NC;cj++)for(let ci=0;ci<NC;ci++){const n=(CH+1)*(CH+1),pos=new Float32Array(n*3),nor=new Float32Array(n*3),uv=new Float32Array(n*2),idx=[];
+for(let b=0;b<=CH;b++)for(let a=0;a<=CH;a++){const q=b*(CH+1)+a;pos[q*3]=GO+Math.min(GN-1,ci*CH+a);pos[q*3+2]=GO+Math.min(GN-1,cj*CH+b);uv[q*2]=pos[q*3]/10;uv[q*2+1]=pos[q*3+2]/10;if(a<CH&&b<CH)idx.push(q,q+CH+1,q+1,q+1,q+CH+1,q+CH+2)}
+const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('normal',new THREE.BufferAttribute(nor,3));g.setAttribute('uv',new THREE.BufferAttribute(uv,2));g.setIndex(idx);
 g.boundingSphere=new THREE.Sphere(new THREE.Vector3(GO+ci*CH+8,1,GO+cj*CH+8),16);const c={g,pos,nor,ci,cj};{const mm=new THREE.Mesh(g,sandMaterial);mm.receiveShadow=true;scene.add(mm)}chunks.push(c);updChunk(c)}
-{const m=new THREE.Mesh(new THREE.PlaneGeometry(500,500),sandMaterial);m.rotation.x=-Math.PI/2;m.position.y=-3;scene.add(m)}
+{
+  const floor=new THREE.PlaneGeometry(500,500),uv=floor.attributes.uv;
+  for(let i=0;i<uv.count;i++)uv.setXY(i,(uv.getX(i)-.5)*50,(.5-uv.getY(i))*50);
+  const m=new THREE.Mesh(floor,sandMaterial);
+  m.rotation.x=-Math.PI/2;m.position.y=-3;scene.add(m);
+}
 // ---- ses
 let ac,on=true,last=-9,hn=0;
 function tone(f,d=.25,ty='sine',v=.15){if(!on||!ac)return;const o=ac.createOscillator(),g=ac.createGain();o.type=ty;o.frequency.value=f;g.gain.setValueAtTime(v,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+d)}
