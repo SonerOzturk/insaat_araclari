@@ -444,7 +444,7 @@ const vehicleVoice=new Audio();
 function speakVehicleName(name){
   if(!on)return;
   vehicleVoice.pause();
-  vehicleVoice.src='./audio/'+vehicleNameFiles[name]+'.mp3';
+  vehicleVoice.src='./audio/'+vehicleNameFiles[name]+'.mp3?v=2';
   vehicleVoice.play().catch(()=>{});
 }
 const motorSounds={
