@@ -90,6 +90,16 @@ canvas{display:block;width:100%;height:100%}
 #taskCard{position:absolute;left:50%;top:calc(177px + env(safe-area-inset-top));width:min(440px,calc(100% - 34px));transform:translateX(-50%);z-index:5;padding:13px 18px 16px;border:3px solid #eaa938;border-radius:22px;background:linear-gradient(#fff8df,#ffedb7);box-shadow:0 6px 0 #a2642266;color:#203a34;text-align:center;pointer-events:none}
 #taskStars{font-size:21px;color:#a56512;letter-spacing:4px}#taskTitle{display:block;font-size:clamp(21px,5vw,30px);line-height:1.15}#taskCommand{margin:6px 0 0;font-size:clamp(14px,3.8vw,19px);font-weight:700}
 #taskCard[hidden],body:has(#st.on) #taskCard,body:has(#st.on) #deliveryGoal{display:none}
+body{--task-row:calc(100px + env(safe-area-inset-top));--task-icon-size:clamp(43px,13vw,58px);--task-side:clamp(10px,3vw,16px)}
+#deliveryGoal,#snd,#taskCard{top:var(--task-row)}
+#deliveryGoal,#snd{width:var(--task-icon-size);height:var(--task-icon-size)}
+#deliveryGoal{left:var(--task-side)}#snd{right:var(--task-side)}
+#deliveryGoal svg{width:100%;height:100%}
+#taskCard{width:min(430px,calc(100% - 2 * (var(--task-icon-size) + var(--task-side) + 7px)));max-height:78px;padding:3px 5px 5px;border-width:2px;border-radius:14px;display:grid;gap:1px;overflow:hidden}
+#taskCard[hidden],body:has(#st.on) #taskCard{display:none}
+#taskStars{font-size:12px;line-height:1;letter-spacing:2px}
+#taskTitle{font-size:clamp(13px,3.7vw,21px);line-height:1.08}
+#taskCommand{margin:1px 0 0;font-size:clamp(11px,3.15vw,15px);line-height:1.12}
 </style></head><body>
 <div id="bar" role="group" aria-label="Araç seçimi"></div><button class="b" id="snd" aria-label="Oyun sesi" aria-pressed="true"><svg viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="speakerGold" x2="0" y2="100%"><stop stop-color="#fff59a"/><stop offset=".55" stop-color="#ffcd36"/><stop offset="1" stop-color="#f38318"/></linearGradient></defs><path d="M5 18h9l12-9a2 2 0 0 1 3 2v26a2 2 0 0 1-3 2l-12-9H5a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2Z" fill="url(#speakerGold)" stroke="#a65218" stroke-width="2.5"/><path d="M7 21h7l11-8" fill="none" stroke="#fff8bd" stroke-width="2" stroke-linecap="round"/><path class="sound-waves" d="M34 17q7 7 0 14m5-20q12 13 0 26" fill="none" stroke="#cb681b" stroke-width="3.2" stroke-linecap="round"/></svg></button><button id="deliveryGoal" type="button" aria-label="Görevi göster ve tekrar dinle"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="8" y="7" width="32" height="37" rx="6" fill="#ec9723" stroke="#834114" stroke-width="2"/><rect x="12" y="11" width="24" height="28" rx="3" fill="#fff2b9"/><rect x="17" y="4" width="14" height="10" rx="4" fill="#ffd74a" stroke="#9f5b19" stroke-width="2"/><path d="m16 23 3 3 5-6m-8 13 3 3 5-6m4-6h5m-5 10h5" fill="none" stroke="#287155" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="taskBadge"></span></button><section id="taskCard" aria-live="polite" hidden><div id="taskStars"></div><strong id="taskTitle"></strong><p id="taskCommand"></p></section><div id="taskArrow" aria-hidden="true" hidden></div><div id="towHint" role="status"></div><div id="acts" role="group" aria-label="Araç işlevleri"></div><button class="b" id="hn" aria-label="Korna"></button>
 <div class="ov on" id="st"><div id="startVehicles" aria-hidden="true"></div><button id="play">Oyna</button></div>
@@ -586,7 +596,7 @@ function addReverseLights(model,name){
   return lens;
 }
 const fleet=VB.map((d,i)=>{const g=makeVeh(d),reverseLights=addReverseLights(g,d.n);g.rotation.order='YXZ';const x=[-18,-12,-6,6,12,18][i],z=12,hd=Math.PI,y=groundH(x,z);g.position.set(x,y,z);g.rotation.y=hd;scene.add(g);return{d,g,reverseLights,x,z,hd,y,tilt:0,susp:0,sp:0,load:0,cargo:[],hold:null,tow:null,towedBy:null,r:1.2+.6*(d.z||1)}});
-const TI=VB.findIndex(d=>d.n=='Kamyon'),trk=fleet[TI],TCAP=150,CB=26,bucketTip=new THREE.Vector3();
+const TI=VB.findIndex(d=>d.n=='Kamyon'),trk=fleet[TI],TCAP=240,CB=32,bucketTip=new THREE.Vector3();
 const BT={'Kamyon':['tip'],'Kepçe':['dig','dump'],'Pençeli':['aup','adn','claw'],'Forklift':['fup','fdn'],'Çekici':['plat','tow'],'Asfalt silindiri':['roll']};
 const up='<path fill="#16834b" d="M52 5l11 13h-7v18h-8V18h-7z"/>';
 const down='<path fill="#1968ba" d="M48 10h8v18h7L52 42 41 28h7z"/>';
@@ -1170,7 +1180,9 @@ function stepExcavator(v,dt){
   }
   const surface=groundH(tip.x,tip.z);
   if(digging&&t>=1.2&&t<=2.35&&tip.y<=surface+.32){
-    const amount=sandTake(tip.x,tip.z,1.45,Math.min(CB-st.carry,55*dt),-1.4);
+    const looseSandExpansion=5;
+    const removed=sandTake(tip.x,tip.z,1.45,Math.min(CB-st.carry,75*dt)/looseSandExpansion,-1.4);
+    const amount=removed*looseSandExpansion;
     st.carry+=amount;
     if(amount>0&&fr%3===0)dust(tip.x,surface+.22,tip.z,2,.65);
   }
@@ -1227,12 +1239,12 @@ if(n==='Pençeli'){
   keepClawAboveGround(v,P.arm,P.bkt);
 }
 if(n==='Kepçe'&&st.ld)stepExcavator(v,dt);
-if(st.cm){st.cm.visible=st.carry>.5;st.cm.scale.set(.25,.06+.22*st.carry/CB,.37)}
+if(st.cm){st.cm.visible=st.carry>.5;st.cm.scale.set(.30,.08+.27*Math.sqrt(st.carry/CB),.39)}
 if(n=='Bulldozer'&&P.blade&&P.blade.tgt<.1&&v.sp>1){const rx=Math.cos(v.hd),rz=-Math.sin(v.hd);for(let l=-1.2;l<=1.21;l+=1.2){const x0=v.x+fx*3+rx*l,z0=v.z+fz*3+rz*l,hh=Math.max(0,groundH(x0,z0)),got=sandTake(x0,z0,1.4,Math.min(2,v.sp*dt*hh*1.4),0);if(got>0){sandPut(x0+fx*1.8,z0+fz*1.8,1.4,got);if(fr%2==0)dust(x0,.4,z0,1,.8)}}}
 if(n==='Asfalt silindiri'&&!F.rollPaused&&v.sp>.5){[-1.5,0,1.5].forEach(o=>sandFlat(v.x+fx*o,v.z+fz*o,2,dt*3))}}
 function trkStep(dt){const st=trk.g.userData.st,q=st.pv.dmp;
 if(q&&q.ang>.6&&trk.load>0){const d=Math.min(trk.load,28*dt),h=trk.g.rotation.y,tx=trk.g.position.x,tz=trk.g.position.z;trk.load-=d;grains(tx-Math.sin(h)*2.5,groundH(tx,tz)+1.1,tz-Math.cos(h)*2.5,3,-Math.sin(h)*1.8,-Math.cos(h)*1.8);dust(tx-Math.sin(h)*3.9,.6,tz-Math.cos(h)*3.9,1,1);sandPut(tx-Math.sin(h)*3.9,tz-Math.cos(h)*3.9,1.6,d);creditSand(tx-Math.sin(h)*3.9,tz-Math.cos(h)*3.9,d)}
-if(st.bed){const s=trk.load/TCAP;st.bed.visible=s>.01;st.bed.scale.set(1.4,.05+1.05*s,.8);st.bed.position.set(1.55,.1,0)}}
+if(st.bed){const s=trk.load/TCAP;st.bed.visible=s>.01;st.bed.scale.set(1.48,.06+1.19*Math.sqrt(s),.82);st.bed.position.set(1.55,.1,0)}}
 let nextReverseBeep=0;
 function updateReverseWarning(vehicle,reversing){
   vehicle.reverseLights.emissiveIntensity=reversing?1.7:0;
