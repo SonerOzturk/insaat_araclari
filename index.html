@@ -105,8 +105,18 @@ body{--task-row:calc(100px + env(safe-area-inset-top));--task-icon-size:clamp(43
 #openingFrame.art-unavailable #play{background:#ffce33}
 #bar .vehicle-art{display:block;width:100%;aspect-ratio:288/204;height:auto;object-fit:contain;pointer-events:none}
 @media (max-height:500px) and (orientation:landscape){#st #openingTitle{top:16px;font-size:49px}#st #openingTitle span{display:inline}#st #openingTitle span+span::before{content:" "}#play,#gameLoader{bottom:25px}}
+#cameraControls{position:absolute;right:max(12px,env(safe-area-inset-right));bottom:calc(112px + env(safe-area-inset-bottom));display:flex;padding:3px;border:2px solid #b97526;border-radius:18px;background:#fff0c9;box-shadow:0 3px 0 #965d28}
+#cameraControls button{width:44px;height:44px;border:0;background:transparent;color:#234355;border-radius:12px;font:900 27px/1 system-ui;cursor:pointer}
+#cameraControls button[aria-pressed=true]{background:#ffd156}#cameraControls button:disabled{opacity:.4}
+#acts,#hn{bottom:calc(18px + env(safe-area-inset-bottom))}
+#acts{left:max(12px,env(safe-area-inset-left));width:min(226px,calc(100vw - 110px))}
+#acts .a,#hn{box-sizing:border-box;border:3px solid #ca8730;border-radius:22px;background-color:#fff1ca;box-shadow:0 4px 0 #945a25}
+#acts .a{display:flex;flex-direction:row;justify-content:center;gap:6px;padding:5px;height:76px;min-height:76px;color:#213d4e;font-size:clamp(12px,2.9vw,17px)}
+#acts .action-art{width:min(40%,82px);flex-shrink:0}
+#hn{width:76px;height:76px;right:max(12px,env(safe-area-inset-right));background-size:82%;background-repeat:no-repeat}
+@media(prefers-reduced-motion:no-preference){#acts .a span{animation:command-in .28s ease-out}@keyframes command-in{from{opacity:.25;transform:translateY(5px) scale(.9)}to{opacity:1;transform:none}}}
 </style></head><body>
-<div id="bar" role="group" aria-label="Araç seçimi"></div><button class="b" id="snd" aria-label="Oyun sesi" aria-pressed="true"><svg viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="speakerGold" x2="0" y2="100%"><stop stop-color="#fff59a"/><stop offset=".55" stop-color="#ffcd36"/><stop offset="1" stop-color="#f38318"/></linearGradient></defs><path d="M5 18h9l12-9a2 2 0 0 1 3 2v26a2 2 0 0 1-3 2l-12-9H5a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2Z" fill="url(#speakerGold)" stroke="#a65218" stroke-width="2.5"/><path d="M7 21h7l11-8" fill="none" stroke="#fff8bd" stroke-width="2" stroke-linecap="round"/><path class="sound-waves" d="M34 17q7 7 0 14m5-20q12 13 0 26" fill="none" stroke="#cb681b" stroke-width="3.2" stroke-linecap="round"/></svg></button><button id="deliveryGoal" type="button" aria-label="Görevi göster ve tekrar dinle"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="8" y="7" width="32" height="37" rx="6" fill="#ec9723" stroke="#834114" stroke-width="2"/><rect x="12" y="11" width="24" height="28" rx="3" fill="#fff2b9"/><rect x="17" y="4" width="14" height="10" rx="4" fill="#ffd74a" stroke="#9f5b19" stroke-width="2"/><path d="m16 23 3 3 5-6m-8 13 3 3 5-6m4-6h5m-5 10h5" fill="none" stroke="#287155" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="taskBadge"></span></button><section id="taskCard" aria-live="polite" hidden><div id="taskStars"></div><strong id="taskTitle"></strong><p id="taskCommand"></p></section><div id="taskArrow" aria-hidden="true" hidden></div><div id="towHint" role="status"></div><div id="acts" role="group" aria-label="Araç işlevleri"></div><button class="b" id="hn" aria-label="Korna"></button>
+<div id="bar" role="group" aria-label="Araç seçimi"></div><button class="b" id="snd" aria-label="Oyun sesi" aria-pressed="true"><svg viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="speakerGold" x2="0" y2="100%"><stop stop-color="#fff59a"/><stop offset=".55" stop-color="#ffcd36"/><stop offset="1" stop-color="#f38318"/></linearGradient></defs><path d="M5 18h9l12-9a2 2 0 0 1 3 2v26a2 2 0 0 1-3 2l-12-9H5a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2Z" fill="url(#speakerGold)" stroke="#a65218" stroke-width="2.5"/><path d="M7 21h7l11-8" fill="none" stroke="#fff8bd" stroke-width="2" stroke-linecap="round"/><path class="sound-waves" d="M34 17q7 7 0 14m5-20q12 13 0 26" fill="none" stroke="#cb681b" stroke-width="3.2" stroke-linecap="round"/></svg></button><button id="deliveryGoal" type="button" aria-label="Görevi göster ve tekrar dinle"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="8" y="7" width="32" height="37" rx="6" fill="#ec9723" stroke="#834114" stroke-width="2"/><rect x="12" y="11" width="24" height="28" rx="3" fill="#fff2b9"/><rect x="17" y="4" width="14" height="10" rx="4" fill="#ffd74a" stroke="#9f5b19" stroke-width="2"/><path d="m16 23 3 3 5-6m-8 13 3 3 5-6m4-6h5m-5 10h5" fill="none" stroke="#287155" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="taskBadge"></span></button><section id="taskCard" aria-live="polite" hidden><div id="taskStars"></div><strong id="taskTitle"></strong><p id="taskCommand"></p></section><div id="taskArrow" aria-hidden="true" hidden></div><div id="towHint" role="status"></div><div id="cameraControls" role="group" aria-label="Harita görünümü"><button type="button" id="zoomOut" aria-label="Uzaklaştır">−</button><button type="button" id="mapAll" aria-label="Genel görünüm" aria-pressed="false">•</button><button type="button" id="zoomIn" aria-label="Yakınlaştır">+</button></div><div id="acts" role="group" aria-label="Araç işlevleri"></div><button class="b" id="hn" aria-label="Korna"></button>
 <div class="ov on" id="st">
   <div id="openingFrame">
     <img id="openingArt" src="./ui/opening-original.webp" alt=""><h1 id="openingTitle"><span>Yardımcı</span><span>Arabalar</span></h1>
@@ -334,7 +344,7 @@ wh.forEach(addTreads);o.userData={wh,rt,m,cur:new THREE.Color(d.c).getHex()};rig
 // ---- sahne
 const $=i=>document.getElementById(i),M={},mat=c=>M[c]||(M[c]=new THREE.MeshLambertMaterial({color:c}));
 const scene=new THREE.Scene();scene.background=new THREE.Color('#bfe9ff');scene.fog=new THREE.Fog('#bfe9ff',70,180);
-const cam=new THREE.PerspectiveCamera(50,1,.1,400),R=new THREE.WebGLRenderer({antialias:true});
+const cam=new THREE.PerspectiveCamera(50,1,.1,2500),R=new THREE.WebGLRenderer({antialias:true});
 R.setPixelRatio(Math.min(devicePixelRatio,2));R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFShadowMap;document.body.prepend(R.domElement);
 scene.add(new THREE.HemisphereLight('#fff','#a98',.9));const sun=new THREE.DirectionalLight('#fff',.55);sun.position.set(30,60,20);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);{const c=sun.shadow.camera;c.left=c.bottom=-34;c.right=c.top=34;c.near=1;c.far=150}sun.shadow.bias=-.0004;sun.shadow.normalBias=.4;scene.add(sun,sun.target);
 function rs(){R.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}addEventListener('resize',rs);rs();
@@ -657,7 +667,6 @@ function addReverseLights(model,name){
 }
 const fleet=VB.map((d,i)=>{const g=makeVeh(d),reverseLights=addReverseLights(g,d.n);g.rotation.order='YXZ';const x=[-16,-10,-4,5,12][i],z=12,hd=Math.PI,y=groundH(x,z);g.position.set(x,y,z);g.rotation.y=hd;scene.add(g);return{d,g,reverseLights,x,z,hd,y,tilt:0,susp:0,sp:0,load:0,cargo:[],hold:null,tow:null,towedBy:null,r:1.2+.6*(d.z||1)}});
 const TI=VB.findIndex(d=>d.n=='Kamyon'),trk=fleet[TI],TCAP=240,CB=32,bucketTip=new THREE.Vector3();
-const BT={'Kamyon':['tip'],'Kepçe':['dig','dump'],'Pençeli':['aup','adn','claw'],'Forklift':['fup','fdn'],'Çekici':['plat','tow']};
 const up='<path fill="#16834b" d="M52 5l11 13h-7v18h-8V18h-7z"/>';
 const down='<path fill="#1968ba" d="M48 10h8v18h7L52 42 41 28h7z"/>';
 const scoop='<path fill="#ffca42" d="M8 24l16 5 13-10 2 16-8 9H18L8 34z"/>';
@@ -703,34 +712,45 @@ const actionTiles={
   fup:[6,'Çatalları Kaldır'],fdn:[7,'Çatalları İndir'],
   tow:[8,'Arabayı Bağla',9,'Arabayı Ayır']
 };
-function refresh(){
-  const st=me.userData.st,pivots=st.pv,vehicle=fleet[ci];
-  document.querySelectorAll('#acts .a').forEach(button=>{
-    const id=button.dataset.id, toggle=TG[id];
-    const active=toggle?Boolean(pivots[toggle[0]]?.tgt):
-      id==='claw'?Boolean(vehicle.hold):id==='tow'?Boolean(vehicle.tow):
-      Boolean(st.flag[id]);
-    button.classList.toggle('on',active);
-    const tile=actionTiles[id];
-    const variant=active&&tile?.length===4?2:0;
-    if(button.dataset.variant===String(variant))return;
-    button.dataset.variant=String(variant);
-    const label=tile?tile[variant+1]:actionLabels[id];
-    button.setAttribute('aria-label',label);
-    const index=tile?.[variant];
-    const art=tile?'<span class="action-art" aria-hidden="true" style="background-position:'+
-      (index%4*100/3)+'% '+(Math.floor(index/4)*50)+'%"></span>':actionIcon(id);
-    button.innerHTML=art+'<span>'+label+'</span>';
-  });
+const primaryCommand=document.createElement('button');
+primaryCommand.className='a';
+primaryCommand.type='button';
+$('acts').append(primaryCommand);
+
+function commandFor(vehicle){
+  const state=vehicle.g.userData.st;
+  switch(vehicle.d.n){
+    case 'Kamyon': return 'tip';
+    case 'Kepçe': return state.ld?.m || (state.carry>0?'dump':'dig');
+    case 'Pençeli': return 'claw';
+    case 'Forklift': return vehicle.hold || state.forkRaised?'fdn':'fup';
+    case 'Çekici': return 'tow';
+  }
 }
-function buildActs(){const c=$('acts');c.innerHTML='';(BT[cur.n]||[]).forEach(id=>{
-  const b=document.createElement('button');b.className='a';b.dataset.id=id;b.type='button';
-if(HOLD[id]){
-  const state=me.userData.st;
-  const set=f=>{state.flag[id]=f;b.classList.toggle('on',f)};
-  b.onpointerdown=e=>{if(e.button!==0)return;b.setPointerCapture(e.pointerId);set(true)};
-  for(const event of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(event,()=>set(false));
-}else b.onclick=()=>{act(id);refresh()};c.appendChild(b)});refresh()}
+function refresh(){
+  const vehicle=fleet[ci],state=vehicle.g.userData.st,id=commandFor(vehicle);
+  const active=id==='tip'?state.pv.dmp.tgt>0:id==='tow'?!!vehicle.tow:id==='claw'?!!vehicle.hold:false;
+  const key=id+active,button=primaryCommand;
+  button.disabled=!!(state.ld || state.toolMotion);
+  if(button.dataset.command===key)return;
+  button.dataset.command=key;
+  const tile=actionTiles[id],index=tile[active?2:0];
+  const label=id==='dump'?'Dök':tile[active?3:1];
+  button.setAttribute('aria-label',label);
+  button.innerHTML='<span class="action-art" aria-hidden="true"></span><span>'+label+'</span>';
+  button.firstChild.style.backgroundPosition=(index%4*100/3)+'% '+(Math.floor(index/4)*50)+'%';
+}
+primaryCommand.onclick=()=>{
+  const vehicle=fleet[ci],state=vehicle.g.userData.st,id=commandFor(vehicle);
+  if(state.ld||state.toolMotion)return;
+  if(id==='fup'||id==='fdn'||id==='claw'){
+    state.toolMotion={id,elapsed:0};
+  }else{
+    act(id);
+    if(id==='tow')state.pv.plat.tgt=vehicle.tow?.g ? .5 : 0;
+  }
+  refresh();
+};
 // ---- kargo: palet + eşya, odun; forklift / pençe / kamyon / çekici
 const V3=THREE.Vector3;
 function mkPallet(kind){const g=new THREE.Group();[-.5,0,.5].forEach(z=>bx(g,1,.1,.14,'#a8773f',0,.05,z));for(let i=0;i<5;i++)bx(g,.16,.04,1.2,'#c89a5a',-.42+i*.21,.12,0);
@@ -1270,9 +1290,29 @@ function keepClawAboveGround(vehicle,arm,claw){
   arm.p.rotation.z=arm.ang;
 }
 function vehStep(v,dt){const st=v.g.userData.st,P=st.pv,F=st.flag,n=v.d.n,fx=Math.sin(v.hd),fz=Math.cos(v.hd);
+const motion=st.toolMotion;
+if(motion){
+  motion.elapsed+=dt;
+  F.fup=motion.id==='fup';F.fdn=motion.id==='fdn';
+  if(motion.id==='claw'){
+    P.arm.tgt=-.5;
+    if(motion.elapsed>=1){
+      if(v.hold){releaseClawCargo(v);P.bkt.tgt=0}
+      else{grabClawCargo(v);P.bkt.tgt=v.hold?.g ? .7 : 0}
+      P.arm.tgt=v.hold?.g ? .45 : .08;
+      st.toolMotion=null;
+    }
+  }
+}
 if(n=='Forklift'&&P.fork){const q=P.fork;if(F.fup)q.tgt=Math.min(2.2,q.tgt+1.2*dt);if(F.fdn)q.tgt=Math.max(0,q.tgt-1.2*dt);const cs=Math.cos(v.hd);
  if(!v.hold&&F.fup){for(const it of cargo)if((it.kind==='pallet'||it.kind==='steel')&&it.s==='ground'){const dx=it.g.position.x-v.x,dz=it.g.position.z-v.z,f=dx*fx+dz*fz,l=dx*cs-dz*fx;if(f>1.2&&f<(it.kind==='steel'?4.2:3.5)&&Math.abs(l)<(it.kind==='steel'?1.7:1.2)){it.s='carried';it.wasCarried=true;it.lastCarrier=v.d.n;it.by=v;v.hold=it;break}}}
  if(v.hold&&F.fdn){const it=v.hold,w=it.g.position;if(inBed(w.x,w.z)){if(w.y<=trk.g.position.y+1.5&&loadOnTruck(it))v.hold=null}else if(w.y<=cargoGroundHeight(it)+.3){dropIt(it);v.hold=null}}}
+if(motion && n==='Forklift' && motion.elapsed>=2.2){
+  if(motion.id==='fdn'&&v.hold)releaseClawCargo(v);
+  st.forkRaised=motion.id==='fup';
+  F.fup=F.fdn=false;
+  st.toolMotion=null;
+}
 if(n==='Pençeli'){
   if(F.aup)P.arm.tgt=Math.min(.5,P.arm.tgt+.9*dt);
   if(F.adn)P.arm.tgt=Math.max(-.55,P.arm.tgt-.9*dt);
@@ -1310,7 +1350,7 @@ function updateReverseWarning(vehicle,reversing){
   }
 }
 function switchTo(i,first){$('towHint').textContent='';if(fleet[i].towedBy)detachTow(fleet[i].towedBy);if(!first){const F=fleet[ci];updateReverseWarning(F,false);for(const id in HOLD)F.g.userData.st.flag[id]=false;F.x=px;F.z=pz;F.hd=hd;F.y=y;F.tilt=tilt;F.susp=susp;F.sp=0}
-ci=i;const F=fleet[i];px=F.x;pz=F.z;hd=F.hd;y=F.y;tilt=F.tilt;susp=F.susp;sp=0;cur=F.d;me=F.g;touch=null;buildActs();document.querySelectorAll('#bar .v').forEach((b,k)=>{b.classList.toggle('on',k===i);b.setAttribute('aria-pressed',String(k===i))})}
+ci=i;const F=fleet[i];px=F.x;pz=F.z;hd=F.hd;y=F.y;tilt=F.tilt;susp=F.susp;sp=0;cur=F.d;me=F.g;touch=null;refresh();document.querySelectorAll('#bar .v').forEach((b,k)=>{b.classList.toggle('on',k===i);b.setAttribute('aria-pressed',String(k===i))})}
 for(const event of ['contextmenu','selectstart','dragstart'])document.addEventListener(event,e=>e.preventDefault());
 const cv=R.domElement;
 const rearRay=new THREE.Raycaster(),rearPointer=new THREE.Vector2();
@@ -1380,6 +1420,19 @@ buildVehiclePicker();
 $('play').onclick=()=>{const Audio=window.AudioContext||window.webkitAudioContext;if(Audio){ac=new Audio();engine()}$('st').classList.remove('on');prepareTask();updateDeliveryGoal();announceTask()};
 $('hn').onclick=horn;
 $('snd').onclick=()=>{on=!on;if(effects)effects.master.gain.setTargetAtTime(on?1:0,ac.currentTime,.02);$('snd').setAttribute('aria-pressed',String(on));if(!on){collapseTaskCard(cardVersion);taskVoice.pause();vehicleVoice.pause();effects?.horn?.source.stop();if(effects)effects.horn=null;window.speechSynthesis?.cancel()}};
+let zoom=1.45,overview=false;
+const cameraGoal=new THREE.Vector3(),cameraFocus=new THREE.Vector3(),focusGoal=new THREE.Vector3();
+function setCamera(step){
+  if(step===0)overview=!overview;
+  else{overview=false;zoom=THREE.MathUtils.clamp(zoom*Math.pow(1.25,step),.75,3.6)}
+  $('mapAll').setAttribute('aria-pressed',String(overview));
+  scene.fog.near=overview?1600:70;scene.fog.far=overview?2300:180;
+  $('zoomOut').disabled=!overview&&zoom>=3.6;
+  $('zoomIn').disabled=!overview&&zoom<=.75;
+}
+$('mapAll').onclick=()=>setCamera(0);
+$('zoomIn').onclick=()=>setCamera(-1);
+$('zoomOut').onclick=()=>setCamera(1);
 switchTo(VB.findIndex(d=>d.n=='Kepçe'),true);
 // ---- döngü
 function tick(){requestAnimationFrame(tick);const dt=Math.min(Math.max(clock.getDelta(),.001),.05);time+=dt;const F=fleet[ci],k=cur.z||1,rv=F.r,previousHeading=hd;let want=0,sA=null,yaw=0;
@@ -1436,7 +1489,14 @@ const towing=fleet.find(v=>v.tow);
 if(towing)drawTow(towing);
 fleet.forEach(v=>{stepSt(v.g,dt);vehStep(v,dt)});cargoStep(dt);trkStep(dt);relaxStep();dustStep(dt);grainStep(dt);if(Math.abs(sp)>3&&fr%3==0)dust(px-fx*2.2,groundH(px,pz)+.25,pz-fz*2.2,1,.8);updateEngine(F,Math.min(Math.abs(sp),8));updateReverseWarning(F,want<0||sp<-.15);
 let n=0;for(const q of dirty){if(n++<14){updChunk(chunks[q]);dirty.delete(q)}}
-const cd=13+3*k,dp=new THREE.Vector3(px,12+3*k+y*.8,pz+cd);cam.position.lerp(dp,Math.min(1,dt*6));const ex=cam.position.clone().sub(dp);if(ex.length()>3)cam.position.copy(dp).add(ex.setLength(3));cam.lookAt(px,y*.8,pz);sun.position.set(px+30,60,pz+20);sun.target.position.set(px,0,pz);cam.updateMatrixWorld();progressTask(dt);drawTaskArrow();R.render(scene,cam)}
+const fit=91/Math.tan(THREE.MathUtils.degToRad(cam.fov/2))/Math.min(1,cam.aspect);
+const targetX=overview?0:px,targetZ=overview?0:pz,targetY=overview?0:y*.8;
+cameraGoal.set(targetX,targetY+(overview?fit:16*zoom),targetZ+(overview?fit*.15:20*zoom));
+cam.position.lerp(cameraGoal,1-Math.exp(-dt*7));
+cameraFocus.lerp(focusGoal.set(targetX,targetY,targetZ),1-Math.exp(-dt*7));
+cam.lookAt(cameraFocus);
+refresh();
+sun.position.set(px+30,60,pz+20);sun.target.position.set(px,0,pz);cam.updateMatrixWorld();progressTask(dt);drawTaskArrow();R.render(scene,cam)}
 tick();
 const loadingProgress=$('loadProgress'),loader=$('gameLoader');
 loadingProgress.value=1;
