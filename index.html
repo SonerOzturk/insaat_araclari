@@ -72,6 +72,9 @@ canvas{display:block;width:100%;height:100%}
 #acts .a:active,#acts .a.on{background:#ffe282}
 .action-art{display:block;width:min(100%,130px);aspect-ratio:176/118;background:url('./action-icons.webp') 0 0/400% 300% no-repeat;mix-blend-mode:multiply;pointer-events:none}
 #deliveryGoal{pointer-events:auto;max-width:calc(100% - 95px);text-align:left;cursor:pointer}#taskArrow{position:absolute;z-index:2;color:#ffd042;font-size:42px;line-height:1;text-shadow:0 2px 3px #182b30,0 0 3px #182b30;pointer-events:none}
+#taskConfetti{position:fixed;inset:0;pointer-events:none;z-index:10;overflow:hidden}
+#taskConfetti i{position:absolute;left:50%;top:52%;width:9px;height:13px;border-radius:2px;animation:task-confetti 1.55s ease-out both}
+@keyframes task-confetti{0%{transform:scale(.4);opacity:1}38%{transform:translate(calc(var(--x) * .6),var(--rise)) rotate(calc(var(--spin) * .55));opacity:1}100%{transform:translate(var(--x),48vh) rotate(var(--spin));opacity:0}}
 </style></head><body>
 <div id="bar" role="group" aria-label="Araç seçimi"></div><button class="b" id="snd" aria-label="Ses" aria-pressed="true">🔊</button><button id="deliveryGoal" type="button" aria-label="Görevi tekrar dinle"></button><div id="taskArrow" aria-hidden="true" hidden>⬇</div><div id="towHint" role="status"></div><div id="acts" role="group" aria-label="Araç işlevleri"></div><button class="b" id="hn" aria-label="Korna"></button>
 <div class="ov on" id="st"><div id="startVehicles" aria-hidden="true"></div><button id="play">Oyna</button></div>
@@ -441,10 +444,10 @@ const vehicleNameFiles={
   'Kamyon':'kamyon','Kepçe':'kepce','Pençeli':'penceli',
   'Asfalt silindiri':'silindir','Forklift':'forklift','Çekici':'cekici'
 };
-const vehicleVoice=new Audio();
+const vehicleVoice=new Audio(),taskVoice=new Audio();
 function speakVehicleName(name){
   if(!on)return;
-  if(window.speechSynthesis?.speaking)return;
+  if(!taskVoice.paused||window.speechSynthesis?.speaking)return;
   vehicleVoice.pause();
   vehicleVoice.src='./audio/'+vehicleNameFiles[name]+'.mp3?v=2';
   vehicleVoice.play().catch(()=>{});
@@ -460,7 +463,8 @@ function engine(){
   master.gain.value=on?1:0;
   master.connect(ac.destination);
   effects={master,buffers:{},motor:null,hydraulic:null,horn:null,reverse:null};
-  for(const name of ['truck','excavator','forklift','hydraulics','horn','reverse']){
+  effects.buffers.hydraulics=hydraulicBed();
+  for(const name of ['truck','excavator','forklift','horn','reverse']){
     fetch('./audio/effects/'+name+'.mp3?v=3')
       .then(response=>{if(!response.ok)throw Error(name);return response.arrayBuffer()})
       .then(bytes=>ac.decodeAudioData(bytes))
@@ -469,6 +473,17 @@ function engine(){
       })
       .catch(error=>console.warn('Ses efekti yüklenemedi',name,error));
   }
+}
+function hydraulicBed(){
+  const buffer=ac.createBuffer(1,ac.sampleRate*4,ac.sampleRate);
+  const samples=buffer.getChannelData(0);
+  let low=0,slow=0;
+  for(let i=0;i<samples.length;i++){
+    low+=.15*(Math.random()*2-1-low);
+    slow+=.012*(low-slow);
+    samples[i]=(low-slow)*.48;
+  }
+  return prepareLoop(buffer);
 }
 function prepareLoop(buffer){
   const padding=Math.round(buffer.sampleRate*.014);
@@ -525,7 +540,7 @@ function updateEngine(vehicle,speed){
   const pumping=Boolean(state.ld||flags.fup||flags.fdn||flags.aup||flags.adn||
     Object.values(state.pv).some(pivot=>Math.abs(pivot.ang-pivot.tgt)>.025));
   if(pumping&&!effects.hydraulic)effects.hydraulic=startEffect('hydraulics',0,true);
-  if(effects.hydraulic)effects.hydraulic.gain.gain.setTargetAtTime(pumping?.27:0,now,.075);
+  if(effects.hydraulic)effects.hydraulic.gain.gain.setTargetAtTime(pumping?.23:0,now,.11);
 }
 // ---- toz
 const DU={n:90,pos:new Float32Array(270),vel:new Float32Array(270),life:new Float32Array(90),i:0};DU.g=new THREE.BufferGeometry();DU.g.setAttribute('position',new THREE.BufferAttribute(DU.pos,3));for(let q=0;q<90;q++)DU.pos[q*3+1]=-50;
@@ -555,7 +570,7 @@ function addReverseLights(model,name){
   }
   return lens;
 }
-const fleet=VB.map((d,i)=>{const g=makeVeh(d),reverseLights=addReverseLights(g,d.n);g.rotation.order='YXZ';const x=(i-(VB.length-1)/2)*6,z=-16;g.position.set(x,0,z);scene.add(g);return{d,g,reverseLights,x,z,hd:0,y:0,tilt:0,susp:0,sp:0,load:0,cargo:[],hold:null,tow:null,towedBy:null,r:1.2+.6*(d.z||1)}});
+const fleet=VB.map((d,i)=>{const g=makeVeh(d),reverseLights=addReverseLights(g,d.n);g.rotation.order='YXZ';const x=[-18,-12,-6,6,12,18][i],z=12,hd=Math.PI,y=groundH(x,z);g.position.set(x,y,z);g.rotation.y=hd;scene.add(g);return{d,g,reverseLights,x,z,hd,y,tilt:0,susp:0,sp:0,load:0,cargo:[],hold:null,tow:null,towedBy:null,r:1.2+.6*(d.z||1)}});
 const TI=VB.findIndex(d=>d.n=='Kamyon'),trk=fleet[TI],TCAP=150,CB=26,bucketTip=new THREE.Vector3();
 const BT={'Kamyon':['tip'],'Kepçe':['dig','dump'],'Pençeli':['aup','adn','claw'],'Forklift':['fup','fdn'],'Çekici':['plat','tow'],'Asfalt silindiri':['roll']};
 const up='<path fill="#16834b" d="M52 5l11 13h-7v18h-8V18h-7z"/>';
@@ -744,7 +759,21 @@ const praise=['Aferin!','Bravo!','Başardın!','Tebrikler!'];
 let deliveries=0,lastDelivery=-Infinity,taskIndex=0,taskItem=null,sandDelivered=0,voiceTimer;
 const taskPoint=new THREE.Vector3();
 function speakTask(text){
-  if(!on||!window.speechSynthesis)return;
+  if(!on)return;
+  const index=[...tasks.map(task=>task.text),...praise].indexOf(text);
+  if(index<0)return;
+  taskVoice.pause();
+  vehicleVoice.pause();
+  window.speechSynthesis?.cancel();
+  const file='./audio/tasks/'+taskVoiceFiles[index]+'.mp3';
+  taskVoice.src=file;
+  taskVoice.play().catch(()=>{
+    if(on&&taskVoice.getAttribute('src')===file)readTask(text);
+  });
+}
+const taskVoiceFiles=['sand','pipes','bricks','aferin','bravo','basardin','tebrikler'];
+function readTask(text){
+  if(!window.speechSynthesis)return;
   vehicleVoice.pause();
   speechSynthesis.cancel();
   const voice=new SpeechSynthesisUtterance(text);
@@ -773,11 +802,29 @@ function updateDeliveryGoal(){
   goal.textContent=(complete?'✨ '+praise[(deliveries-1)%praise.length]:'🔊 '+tasks[taskIndex].text)+' '+ '⭐'.repeat(stars)+'☆'.repeat(3-stars);
   goal.classList.toggle('celebrate',complete);
 }
+function celebrateTask(){
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  $('taskConfetti')?.remove();
+  const layer=document.createElement('div');
+  layer.id='taskConfetti';layer.setAttribute('aria-hidden','true');
+  const colors=['#ffce32','#f85884','#30c688','#4aaafa','#ff8855'];
+  for(let i=0;i<42;i++){
+    const piece=document.createElement('i');
+    piece.style.background=colors[i%colors.length];
+    piece.style.setProperty('--x',((Math.random()-.5)*96)+'vw');
+    piece.style.setProperty('--rise',(-10-Math.random()*46)+'vh');
+    piece.style.setProperty('--spin',(Math.random()*1000-500)+'deg');
+    layer.append(piece);
+  }
+  document.body.append(layer);
+  setTimeout(()=>layer.remove(),1600);
+}
 function finishTask(){
   deliveries++;lastDelivery=time;
   taskIndex=(taskIndex+1)%tasks.length;
   prepareTask();
   updateDeliveryGoal();
+  celebrateTask();
   speakTask(praise[(deliveries-1)%praise.length]);
   clearTimeout(voiceTimer);
   voiceTimer=setTimeout(announceTask,1800);
@@ -1106,7 +1153,7 @@ function buildVehiclePicker(){
 buildVehiclePicker();
 $('play').onclick=()=>{const Audio=window.AudioContext||window.webkitAudioContext;if(Audio){ac=new Audio();engine()}$('st').classList.remove('on');prepareTask();announceTask()};
 $('hn').innerHTML=actionIcon('horn');$('hn').onclick=horn;
-$('snd').onclick=()=>{on=!on;if(effects)effects.master.gain.setTargetAtTime(on?1:0,ac.currentTime,.02);$('snd').textContent=on?'🔊':'🔇';$('snd').setAttribute('aria-pressed',String(on));if(!on){vehicleVoice.pause();effects?.horn?.source.stop();if(effects)effects.horn=null;window.speechSynthesis?.cancel()}};
+$('snd').onclick=()=>{on=!on;if(effects)effects.master.gain.setTargetAtTime(on?1:0,ac.currentTime,.02);$('snd').textContent=on?'🔊':'🔇';$('snd').setAttribute('aria-pressed',String(on));if(!on){taskVoice.pause();vehicleVoice.pause();effects?.horn?.source.stop();if(effects)effects.horn=null;window.speechSynthesis?.cancel()}};
 switchTo(VB.findIndex(d=>d.n=='Kepçe'),true);
 // ---- döngü
 function tick(){requestAnimationFrame(tick);const dt=Math.min(Math.max(clock.getDelta(),.001),.05);time+=dt;if(time-dt-lastDelivery<3&&time-lastDelivery>=3)updateDeliveryGoal();const F=fleet[ci],k=cur.z||1,rv=F.r,previousHeading=hd;let want=0,sA=null,yaw=0;
