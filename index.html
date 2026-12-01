@@ -572,9 +572,57 @@ const DU={n:90,pos:new Float32Array(270),vel:new Float32Array(270),life:new Floa
 DU.m=new THREE.Points(DU.g,new THREE.PointsMaterial({color:sandColor,size:.9,transparent:true,opacity:.55,depthWrite:false}));DU.m.frustumCulled=false;scene.add(DU.m);
 function dust(x,yy,z,n,sd){for(let c=0;c<n;c++){const q=DU.i++%DU.n;DU.pos.set([x+rnd(-sd,sd),yy,z+rnd(-sd,sd)],q*3);DU.vel.set([rnd(-.5,.5),rnd(.6,1.6),rnd(-.5,.5)],q*3);DU.life[q]=rnd(.6,1.1)}}
 function dustStep(dt){for(let q=0;q<DU.n;q++)if(DU.life[q]>0){DU.life[q]-=dt;for(let a=0;a<3;a++)DU.pos[q*3+a]+=DU.vel[q*3+a]*dt;DU.vel[q*3+1]*=.97;if(DU.life[q]<=0){DU.life[q]=0;DU.pos[q*3+1]=-50}}DU.g.attributes.position.needsUpdate=true}
-const SF={n:120,pos:new Float32Array(360),vel:new Float32Array(360),life:new Float32Array(120),i:0};SF.g=new THREE.BufferGeometry();SF.g.setAttribute('position',new THREE.BufferAttribute(SF.pos,3));for(let q=0;q<120;q++)SF.pos[q*3+1]=-50;SF.m=new THREE.Points(SF.g,new THREE.PointsMaterial({color:sandColor,size:.45}));SF.m.frustumCulled=false;scene.add(SF.m);
-function grains(x,yy,z,n,vx,vz){for(let c=0;c<n;c++){const q=SF.i++%SF.n;SF.pos.set([x+rnd(-.5,.5),yy,z+rnd(-.5,.5)],q*3);SF.vel.set([vx+rnd(-.4,.4),rnd(-.5,.8),vz+rnd(-.4,.4)],q*3);SF.life[q]=2}}
-function grainStep(dt){for(let q=0;q<SF.n;q++)if(SF.life[q]>0){SF.life[q]-=dt;SF.vel[q*3+1]-=12*dt;for(let a=0;a<3;a++)SF.pos[q*3+a]+=SF.vel[q*3+a]*dt;if(SF.pos[q*3+1]<groundH(SF.pos[q*3],SF.pos[q*3+2])+.1||SF.life[q]<=0){SF.life[q]=0;SF.pos[q*3+1]=-50}}SF.g.attributes.position.needsUpdate=true}
+const looseSandExpansion=5;
+const SF={n:360,pos:new Float32Array(1080),vel:new Float32Array(1080),life:new Float32Array(360),load:new Float32Array(360),fromBucket:new Uint8Array(360),i:0};
+SF.g=new THREE.BufferGeometry();
+SF.g.setAttribute('position',new THREE.BufferAttribute(SF.pos,3));
+for(let q=0;q<SF.n;q++)SF.pos[q*3+1]=-50;
+SF.m=new THREE.Points(SF.g,new THREE.PointsMaterial({color:'#eab865',size:.18}));
+SF.m.frustumCulled=false;
+scene.add(SF.m);
+function settleGrain(q){
+  const k=q*3,x=SF.pos[k],z=SF.pos[k+2],amount=SF.load[q];
+  if(amount>0){
+    if(!SF.fromBucket[q])creditSand(x,z,amount);
+  }
+  SF.life[q]=0;
+  SF.load[q]=0;
+  SF.pos[k+1]=-50;
+}
+function pourSand(origin,amount,fromBucket,vx=0,vz=0){
+  if(amount<=0)return;
+  for(let i=0;i<2;i++){
+    const q=SF.i++%SF.n,k=q*3;
+    if(SF.life[q]>0){
+      sandPut(SF.pos[k],SF.pos[k+2],1.9,SF.load[q]/looseSandExpansion);
+      settleGrain(q);
+    }
+    SF.pos.set([origin.x+rnd(-.22,.22),origin.y,origin.z+rnd(-.22,.22)],k);
+    SF.vel.set([vx+rnd(-.65,.65),rnd(-.8,-.25),vz+rnd(-.65,.65)],k);
+    SF.life[q]=2;
+    SF.load[q]=amount/2;
+    SF.fromBucket[q]=Number(fromBucket);
+  }
+}
+function grainStep(dt){
+  for(let q=0;q<SF.n;q++)if(SF.life[q]>0){
+    const k=q*3,previousY=SF.pos[k+1];
+    SF.life[q]-=dt;SF.vel[k+1]-=12*dt;
+    for(let axis=0;axis<3;axis++)SF.pos[k+axis]+=SF.vel[k+axis]*dt;
+    const x=SF.pos[k],y=SF.pos[k+1],z=SF.pos[k+2];
+    const bedHeight=trk.y+1.35;
+    if(SF.fromBucket[q]&&previousY>=bedHeight&&y<=bedHeight&&inBed(x,z)&&trk.g.userData.st.pv.dmp.ang<.20){
+      const loaded=Math.min(TCAP-trk.load,SF.load[q]);
+      trk.load+=loaded;SF.load[q]-=loaded;
+      if(SF.load[q]<.0001){settleGrain(q);continue}
+    }
+    if(y<=groundH(x,z)+.05||SF.life[q]<=0){
+      sandPut(x,z,1.9,SF.load[q]/looseSandExpansion);
+      settleGrain(q);
+    }
+  }
+  SF.g.attributes.position.needsUpdate=true;
+}
 // ---- araç filosu: hepsi sahada, durumları saklanır
 let ci=0,me,cur,px=0,pz=0,y=0,tilt=0,hd=0,sp=0,touch=null,susp=0,fr=0;const clock=new THREE.Clock();
 const cargo=[];
@@ -627,7 +675,7 @@ const TG={tip:['dmp',.95],plat:['plat',.5]},HOLD={fup:1,fdn:1,aup:1,adn:1};
 function act(id){const st=me.userData.st,P=st.pv,F=st.flag,v=fleet[ci];
 if(id==='roll')F.rollPaused=!F.rollPaused;
 else if(TG[id]){const q=P[TG[id][0]];if(q)q.tgt=q.tgt?0:TG[id][1]}
-else if(id=='dig'){if(!st.ld&&st.carry<1)st.ld={m:'dig',t:0}}
+else if(id=='dig'){if(!st.ld&&st.carry<CB-.5)st.ld={m:'dig',t:0}}
 else if(id=='dump'){if(!st.ld&&st.carry>0)st.ld={m:'dump',t:0}}
 else if(id==='claw'&&P.bkt){
   if(v.hold||P.bkt.tgt>.3){P.bkt.tgt=0;releaseClawCargo(v);$('towHint').textContent=''}
@@ -1101,7 +1149,6 @@ const D=trk.g.userData.st.pv.dmp,ang=D?D.ang:0;
 for(const it of trk.cargo.slice()){if(ang>.3){it.vx-=(6*Math.sin(ang)-.8)*dt;it.sx+=it.vx*dt;it.g.position.x=it.sx;
  if(it.sx<-.2){trk.g.updateMatrixWorld(true);const w=new V3();it.g.getWorldPosition(w);D.p.remove(it.g);scene.add(it.g);it.g.position.copy(w);const h=trk.g.rotation.y;it.g.rotation.set(0,h+(it.kind!=='pallet'?Math.PI/2:0),0);it.s='falling';it.vy=0;it.hx=-Math.sin(h)*2.2;it.hz=-Math.cos(h)*2.2;trk.cargo.splice(trk.cargo.indexOf(it),1)}}else it.vx=0}}
 function stepSt(g,dt){const st=g.userData.st;for(const k in st.pv){const q=st.pv[k];q.ang+=(q.tgt-q.ang)*Math.min(1,dt*5);if(k=='fork')q.p.position.y=q.base.y+q.ang;else q.p.rotation.z=q.ang}}
-function overTruck(x,z){const h=trk.g.rotation.y,dx=x-trk.g.position.x,dz=z-trk.g.position.z,f=dx*Math.sin(h)+dz*Math.cos(h),l=dx*Math.cos(h)-dz*Math.sin(h);return Math.abs(l)<2.3&&f>-4.2&&f<2.6}
 const digMotion=[
   [.65,.27,.60,-.70],
   [1.20,-.23,.72,.10],
@@ -1113,101 +1160,84 @@ const digMotion=[
 const dumpMotion=[
   [.90,.40,.72,-.82],
   [1.53,.40,.72,1.20],
-  [1.76,.40,.72,1.20],
-  [2.45,0,0,0]
+  [2.25,.40,.72,1.20],
+  [2.95,0,0,0]
 ];
 const toothDirection=new THREE.Vector3(),cutHeading=new THREE.Vector3();
-function followDigAngle(previous,target,dt,maxSpeed){
-  const change=(target-previous)*(1-Math.exp(-14*dt));
-  return previous+Math.max(-maxSpeed*dt,Math.min(maxSpeed*dt,change));
+function setExcavatorPose(joints,angles){
+  joints.forEach((joint,index)=>{joint.ang=joint.tgt=joint.p.rotation.z=angles[index]});
+  joints[2].p.updateWorldMatrix(true,false);
+}
+function planDig(v,joints,rig,motion){
+  const frames=digMotion.map(frame=>frame.slice());
+  const start=motion.start.slice(1);
+  const tip=()=>rig.bkt.p.localToWorld(bucketTip.set(-.97,-.13,0));
+  const gap=()=>{
+    const p=tip();
+    return p.y-groundH(p.x,p.z,motion.cutSurface)+.07;
+  };
+  setExcavatorPose(joints,frames[1].slice(1));
+  const entry=tip();
+  cutHeading.set(-Math.sin(v.hd),0,-Math.cos(v.hd));
+  const surfaceAt=(d)=>groundH(entry.x+d*cutHeading.x,entry.z+d*cutHeading.z,motion.cutSurface);
+  const slope=Math.atan2(surfaceAt(.9)-surfaceAt(-.9),1.8);
+  toothDirection.set(-.18,.045,0).transformDirection(rig.bkt.p.matrixWorld);
+  const delta=Math.atan2(toothDirection.y,toothDirection.dot(cutHeading))-slope+Math.PI/4;
+  const curl=THREE.MathUtils.clamp(Math.atan2(Math.sin(delta),Math.cos(delta)),-.70,.70);
+  for(const frame of frames.slice(1,5)){
+    const [,arm,stick,bucket]=frame;
+    let best=0,minGap=Infinity;
+    for(let i=0;i<=36;i++){
+      const adjustment=-.42+i*1.33/36;
+      setExcavatorPose(joints,[arm-adjustment,stick,bucket+curl+adjustment]);
+      const difference=Math.abs(gap());
+      if(difference<minGap){minGap=difference;best=adjustment}
+    }
+    frame[1]=arm-best;frame[3]=bucket+curl+best;
+  }
+  setExcavatorPose(joints,start);
+  return frames;
+}
+function poseAt(frames,index,t){
+  const from=frames[index-1],to=frames[index],duration=to[0]-from[0];
+  const u=(t-from[0])/duration;
+  function slopeAt(i,j){
+    if(i===0||i===frames.length-1)return 0;
+    const a=frames[i-1],b=frames[i],c=frames[i+1];
+    const before=(b[j]-a[j])/(b[0]-a[0]),after=(c[j]-b[j])/(c[0]-b[0]);
+    return before*after>0?2*before*after/(before+after):0;
+  }
+  return [1,2,3].map(j=>
+    from[j]+(to[j]-from[j])*u*u*(3-2*u)+
+    duration*u*(1-u)*(slopeAt(index-1,j)*(1-u)-slopeAt(index,j)*u));
 }
 function stepExcavator(v,dt){
   const st=v.g.userData.st,{pv:rig,ld:motion}=st;
-  const digging=motion.m==='dig',frames=digging?digMotion:dumpMotion;
+  const digging=motion.m==='dig';
   const joints=[rig.arm,rig.stick,rig.bkt];
-  if(!motion.start){
+  if(!motion.frames){
     motion.start=[0,...joints.map(joint=>joint.ang)];
     if(digging)motion.cutSurface=GH.slice();
+    motion.frames=[motion.start,...(digging?planDig(v,joints,rig,motion):dumpMotion)];
+    motion.initialLoad=st.carry;
   }
   motion.t+=dt;
-  const last=frames[frames.length-1],t=Math.min(motion.t,last[0]);
-  const i=frames.findIndex(frame=>frame[0]>=t);
-  const from=i?frames[i-1]:motion.start,to=frames[i];
-  const progress=(t-from[0])/(to[0]-from[0]);
-  const blend=progress*progress*(3-2*progress);
-  joints.forEach((joint,index)=>{
-    const angle=from[index+1]+(to[index+1]-from[index+1])*blend;
-    joint.ang=joint.tgt=joint.p.rotation.z=angle;
-  });
-
-  let wantedCurl=0;
-  if(digging&&t>=1.05&&t<2.70){
-    const tip=rig.bkt.p.localToWorld(bucketTip.set(-.97,-.13,0));
-    cutHeading.set(-Math.sin(v.hd),0,-Math.cos(v.hd));
-    const ahead=groundH(tip.x+cutHeading.x*.65,tip.z+cutHeading.z*.65,motion.cutSurface);
-    const behind=groundH(tip.x-cutHeading.x*.65,tip.z-cutHeading.z*.65,motion.cutSurface);
-    const slope=Math.atan2(ahead-behind,1.30);
-    toothDirection.set(-.18,.045,0).transformDirection(rig.bkt.p.matrixWorld);
-    const current=Math.atan2(toothDirection.y,toothDirection.dot(cutHeading));
-    const weight=Math.min(1,(t-1.05)/.15,(2.70-t)/.35);
-    const delta=current-slope+Math.PI/4;
-    wantedCurl=weight*Math.atan2(Math.sin(delta),Math.cos(delta));
-  }
-  if(digging){
-    motion.curl=followDigAngle(motion.curl??0,wantedCurl,dt,2.1);
-    rig.bkt.ang=rig.bkt.tgt=rig.bkt.p.rotation.z+=motion.curl;
-  }
+  const frames=motion.frames,last=frames[frames.length-1],t=Math.min(motion.t,last[0]);
+  const index=frames.findIndex(frame=>frame[0]>=t);
+  setExcavatorPose(joints,poseAt(frames,index,t));
   const tip=rig.bkt.p.localToWorld(bucketTip.set(-.97,-.13,0));
-  const cutting=digging&&t>=1.05&&t<2.67;
-  let wantedLowering=0;
-  if(digging){
-    // Lower the boom until the teeth reach the surface. Counter-rotate
-    // the bucket so the adjustment preserves its cutting angle.
-    const baseArm=rig.arm.ang,baseBucket=rig.bkt.ang;
-    const fade=cutting?Math.min(1,(t-1.05)/.15,(2.67-t)/.32):0;
-    const loweringLimit=.95*fade;
-    function setReach(distance){
-      rig.arm.p.rotation.z=baseArm-distance;
-      rig.bkt.p.rotation.z=baseBucket+distance;
-      rig.bkt.p.localToWorld(tip.set(-.97,-.13,0));
-      return tip.y-groundH(tip.x,tip.z,motion.cutSurface);
-    }
-    if(cutting&&tip.y-groundH(tip.x,tip.z,motion.cutSurface)>.02){
-      let low=0,high=loweringLimit;
-      for(let sample=1;sample<=12;sample++){
-        high=loweringLimit*sample/12;
-        if(setReach(high)<=.02){
-          for(let n=0;n<6;n++){
-            const mid=(low+high)/2;
-            if(setReach(mid)>.02)low=mid;else high=mid;
-          }
-          break;
-        }
-        low=high;
-      }
-      wantedLowering=high;
-    }
-    motion.lowering=followDigAngle(motion.lowering??0,wantedLowering,dt,1.8);
-    setReach(motion.lowering);
-    rig.arm.ang=rig.arm.tgt=rig.arm.p.rotation.z;
-    rig.bkt.ang=rig.bkt.tgt=rig.bkt.p.rotation.z;
-  }
   const surface=groundH(tip.x,tip.z);
-  if(digging&&t>=1.2&&t<=2.35&&tip.y<=groundH(tip.x,tip.z,motion.cutSurface)+.32){
-    const looseSandExpansion=5;
-    const removed=sandTake(tip.x,tip.z,1.45,Math.min(CB-st.carry,75*dt)/looseSandExpansion,-1.4);
-    const amount=removed*looseSandExpansion;
-    st.carry+=amount;
-    if(amount>0&&fr%3===0)dust(tip.x,surface+.22,tip.z,2,.65);
+  if(digging&&t>=1.20&&t<=2.35&&tip.y<=groundH(tip.x,tip.z,motion.cutSurface)+.45){
+    const removed=sandTake(tip.x,tip.z,1.32,Math.min(CB-st.carry,34*dt)/looseSandExpansion,-1.4);
+    st.carry+=removed*looseSandExpansion;
+    if(removed>0&&fr%4===0)dust(tip.x,surface+.15,tip.z,1,.45);
   }
-  if(!digging&&t>=1.20&&t<=1.76&&st.carry>0){
-    const amount=t>=1.70?st.carry:Math.min(st.carry,CB*dt/.45);
+  if(!digging&&t>=1.25&&st.carry>0){
+    const u=THREE.MathUtils.clamp((t-1.25)/.94,0,1);
+    const remaining=motion.initialLoad*(1-u*u*(3-2*u));
+    const amount=Math.max(0,st.carry-remaining);
     st.carry-=amount;
-    grains(tip.x,tip.y,tip.z,4,0,0);
-    const toTruck=overTruck(tip.x,tip.z)&&tip.y>trk.y+1.4;
-    const loaded=toTruck?Math.min(TCAP-trk.load,amount):0;
-    trk.load+=loaded;
-    if(amount>loaded){sandPut(tip.x,tip.z,1.35,amount-loaded)}
+    pourSand(tip,amount,true);
   }
   if(t===last[0])st.ld=null;
 }
@@ -1256,8 +1286,16 @@ if(n==='Kepçe'&&st.ld)stepExcavator(v,dt);
 if(st.cm){st.cm.visible=st.carry>.5;st.cm.scale.set(.30,.08+.27*Math.sqrt(st.carry/CB),.39)}
 if(n=='Bulldozer'&&P.blade&&P.blade.tgt<.1&&v.sp>1){const rx=Math.cos(v.hd),rz=-Math.sin(v.hd);for(let l=-1.2;l<=1.21;l+=1.2){const x0=v.x+fx*3+rx*l,z0=v.z+fz*3+rz*l,hh=Math.max(0,groundH(x0,z0)),got=sandTake(x0,z0,1.4,Math.min(2,v.sp*dt*hh*1.4),0);if(got>0){sandPut(x0+fx*1.8,z0+fz*1.8,1.4,got);if(fr%2==0)dust(x0,.4,z0,1,.8)}}}
 if(n==='Asfalt silindiri'&&!F.rollPaused&&v.sp>.5){[-1.5,0,1.5].forEach(o=>sandFlat(v.x+fx*o,v.z+fz*o,2,dt*3))}}
+const truckPourPoint=new THREE.Vector3();
 function trkStep(dt){const st=trk.g.userData.st,q=st.pv.dmp;
-if(q&&q.ang>.6&&trk.load>0){const d=Math.min(trk.load,28*dt),h=trk.g.rotation.y,tx=trk.g.position.x,tz=trk.g.position.z;trk.load-=d;grains(tx-Math.sin(h)*2.5,groundH(tx,tz)+1.1,tz-Math.cos(h)*2.5,3,-Math.sin(h)*1.8,-Math.cos(h)*1.8);dust(tx-Math.sin(h)*3.9,.6,tz-Math.cos(h)*3.9,1,1);sandPut(tx-Math.sin(h)*3.9,tz-Math.cos(h)*3.9,1.6,d);creditSand(tx-Math.sin(h)*3.9,tz-Math.cos(h)*3.9,d)}
+if(q&&q.ang>.59&&trk.load>0){
+  const rate=THREE.MathUtils.clamp((q.ang-.59)/.33,0,1)*23;
+  const amount=Math.min(trk.load,rate*dt);
+  trk.load-=amount;
+  q.p.updateWorldMatrix(true,false);
+  const lip=q.p.localToWorld(truckPourPoint.set(.04,.80,0)),heading=trk.hd;
+  pourSand(lip,amount,false,-Math.sin(heading)*1.1,-Math.cos(heading)*1.1);
+}
 if(st.bed){const s=trk.load/TCAP;st.bed.visible=s>.01;st.bed.scale.set(1.48,.06+1.19*Math.sqrt(s),.82);st.bed.position.set(1.55,.1,0)}}
 let nextReverseBeep=0;
 function updateReverseWarning(vehicle,reversing){
