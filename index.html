@@ -1117,6 +1117,10 @@ const dumpMotion=[
   [2.45,0,0,0]
 ];
 const toothDirection=new THREE.Vector3(),cutHeading=new THREE.Vector3();
+function followDigAngle(previous,target,dt,maxSpeed){
+  const change=(target-previous)*(1-Math.exp(-14*dt));
+  return previous+Math.max(-maxSpeed*dt,Math.min(maxSpeed*dt,change));
+}
 function stepExcavator(v,dt){
   const st=v.g.userData.st,{pv:rig,ld:motion}=st;
   const digging=motion.m==='dig',frames=digging?digMotion:dumpMotion;
@@ -1133,6 +1137,7 @@ function stepExcavator(v,dt){
     joint.ang=joint.tgt=joint.p.rotation.z=angle;
   });
 
+  let wantedCurl=0;
   if(digging&&t>=1.05&&t<2.70){
     const tip=rig.bkt.p.localToWorld(bucketTip.set(-.97,-.13,0));
     cutHeading.set(-Math.sin(v.hd),0,-Math.cos(v.hd));
@@ -1143,16 +1148,20 @@ function stepExcavator(v,dt){
     const current=Math.atan2(toothDirection.y,toothDirection.dot(cutHeading));
     const weight=Math.min(1,(t-1.05)/.15,(2.70-t)/.35);
     const delta=current-slope+Math.PI/4;
-    const correction=weight*Math.atan2(Math.sin(delta),Math.cos(delta));
-    rig.bkt.ang=rig.bkt.tgt=rig.bkt.p.rotation.z+=correction;
+    wantedCurl=weight*Math.atan2(Math.sin(delta),Math.cos(delta));
+  }
+  if(digging){
+    motion.curl=followDigAngle(motion.curl??0,wantedCurl,dt,2.1);
+    rig.bkt.ang=rig.bkt.tgt=rig.bkt.p.rotation.z+=motion.curl;
   }
   const tip=rig.bkt.p.localToWorld(bucketTip.set(-.97,-.13,0));
   const cutting=digging&&t>=1.05&&t<2.67;
-  if(cutting){
+  let wantedLowering=0;
+  if(digging){
     // Lower the boom until the teeth reach the surface. Counter-rotate
     // the bucket so the adjustment preserves its cutting angle.
     const baseArm=rig.arm.ang,baseBucket=rig.bkt.ang;
-    const fade=Math.min(1,(t-1.05)/.15,(2.67-t)/.32);
+    const fade=cutting?Math.min(1,(t-1.05)/.15,(2.67-t)/.32):0;
     const loweringLimit=.95*fade;
     function setReach(distance){
       rig.arm.p.rotation.z=baseArm-distance;
@@ -1160,7 +1169,7 @@ function stepExcavator(v,dt){
       rig.bkt.p.localToWorld(tip.set(-.97,-.13,0));
       return tip.y-groundH(tip.x,tip.z);
     }
-    if(tip.y-groundH(tip.x,tip.z)>.10){
+    if(cutting&&tip.y-groundH(tip.x,tip.z)>.10){
       let low=0,high=loweringLimit;
       for(let sample=1;sample<=12;sample++){
         high=loweringLimit*sample/12;
@@ -1173,10 +1182,12 @@ function stepExcavator(v,dt){
         }
         low=high;
       }
-      setReach(high);
-      rig.arm.ang=rig.arm.tgt=rig.arm.p.rotation.z;
-      rig.bkt.ang=rig.bkt.tgt=rig.bkt.p.rotation.z;
+      wantedLowering=high;
     }
+    motion.lowering=followDigAngle(motion.lowering??0,wantedLowering,dt,1.8);
+    setReach(motion.lowering);
+    rig.arm.ang=rig.arm.tgt=rig.arm.p.rotation.z;
+    rig.bkt.ang=rig.bkt.tgt=rig.bkt.p.rotation.z;
   }
   const surface=groundH(tip.x,tip.z);
   if(digging&&t>=1.2&&t<=2.35&&tip.y<=surface+.32){
@@ -1386,7 +1397,7 @@ else if(ok(px,nz)){pz=nz;sp*=.9}
 else {canMove=false;sp*=.5;if(F.tow)hd=previousHeading;}
 y+=(groundH(px,pz)-y)*Math.min(1,dt*14);const tt=Math.atan2(groundH(px+fx*2,pz+fz*2)-groundH(px-fx*2,pz-fz*2),4);tilt+=(tt-tilt)*Math.min(1,dt*10);
 if(!isFinite(px+pz+y+hd+sp+tilt)){px=F.x;pz=F.z;y=0;hd=0;sp=0;tilt=0}
-me.position.set(px,y,pz);me.rotation.set(-tilt-susp,hd,-yaw*sp*.008+Math.sin(time*9)*.006*sp+Math.sin(time*37)*.003);
+me.position.set(px,y,pz);me.rotation.set(-tilt-susp,hd,-yaw*sp*.008+Math.sin(time*9)*.006*sp+Math.sin(time*37)*.003*(cur.n==='Kepçe'&&me.userData.st.ld?.m==='dig'?0:1));
 me.userData.wh.forEach(w=>w.node.rotation.z-=sp*dt/w.r);me.userData.rt.forEach(o=>o.node.rotation[o.axis]+=dt*o.speed);
 F.x=px;F.z=pz;F.hd=hd;F.sp=sp;F.y=y;
 fr++;
