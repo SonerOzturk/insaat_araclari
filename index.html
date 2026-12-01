@@ -85,8 +85,13 @@ canvas{display:block;width:100%;height:100%}
 @keyframes vehicle-rain{from{transform:translate(-50%,-105%)}to{transform:translate(-50%,calc(100dvh + 2px))}}
 #st:not(.on) .start-vehicle{animation-play-state:paused}
 @media(prefers-reduced-motion:reduce){#startVehicles .start-vehicle.vehicle-art{animation:none;top:var(--still);transform:translateX(-50%)}}
+#deliveryGoal{top:calc(108px + env(safe-area-inset-top));width:56px;height:58px;padding:5px;display:grid;place-items:center;background:linear-gradient(#fff5bd,#ffd05a);border-color:#f3aa37;z-index:4}
+#deliveryGoal svg{width:40px;height:40px;pointer-events:none}#taskBadge{position:absolute;bottom:-6px;right:-6px;min-width:23px;padding:1px 4px;border-radius:10px;background:#173d34;color:#fff;border:2px solid #fff5cd;font-size:11px;text-align:center}
+#taskCard{position:absolute;left:50%;top:calc(177px + env(safe-area-inset-top));width:min(440px,calc(100% - 34px));transform:translateX(-50%);z-index:5;padding:13px 18px 16px;border:3px solid #eaa938;border-radius:22px;background:linear-gradient(#fff8df,#ffedb7);box-shadow:0 6px 0 #a2642266;color:#203a34;text-align:center;pointer-events:none}
+#taskStars{font-size:21px;color:#a56512;letter-spacing:4px}#taskTitle{display:block;font-size:clamp(21px,5vw,30px);line-height:1.15}#taskCommand{margin:6px 0 0;font-size:clamp(14px,3.8vw,19px);font-weight:700}
+#taskCard[hidden],body:has(#st.on) #taskCard,body:has(#st.on) #deliveryGoal{display:none}
 </style></head><body>
-<div id="bar" role="group" aria-label="Araç seçimi"></div><button class="b" id="snd" aria-label="Oyun sesi" aria-pressed="true"><svg viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="speakerGold" x2="0" y2="100%"><stop stop-color="#fff59a"/><stop offset=".55" stop-color="#ffcd36"/><stop offset="1" stop-color="#f38318"/></linearGradient></defs><path d="M5 18h9l12-9a2 2 0 0 1 3 2v26a2 2 0 0 1-3 2l-12-9H5a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2Z" fill="url(#speakerGold)" stroke="#a65218" stroke-width="2.5"/><path d="M7 21h7l11-8" fill="none" stroke="#fff8bd" stroke-width="2" stroke-linecap="round"/><path class="sound-waves" d="M34 17q7 7 0 14m5-20q12 13 0 26" fill="none" stroke="#cb681b" stroke-width="3.2" stroke-linecap="round"/></svg></button><button id="deliveryGoal" type="button" aria-label="Görevi tekrar dinle"></button><div id="taskArrow" aria-hidden="true" hidden></div><div id="towHint" role="status"></div><div id="acts" role="group" aria-label="Araç işlevleri"></div><button class="b" id="hn" aria-label="Korna"></button>
+<div id="bar" role="group" aria-label="Araç seçimi"></div><button class="b" id="snd" aria-label="Oyun sesi" aria-pressed="true"><svg viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="speakerGold" x2="0" y2="100%"><stop stop-color="#fff59a"/><stop offset=".55" stop-color="#ffcd36"/><stop offset="1" stop-color="#f38318"/></linearGradient></defs><path d="M5 18h9l12-9a2 2 0 0 1 3 2v26a2 2 0 0 1-3 2l-12-9H5a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2Z" fill="url(#speakerGold)" stroke="#a65218" stroke-width="2.5"/><path d="M7 21h7l11-8" fill="none" stroke="#fff8bd" stroke-width="2" stroke-linecap="round"/><path class="sound-waves" d="M34 17q7 7 0 14m5-20q12 13 0 26" fill="none" stroke="#cb681b" stroke-width="3.2" stroke-linecap="round"/></svg></button><button id="deliveryGoal" type="button" aria-label="Görevi göster ve tekrar dinle"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="8" y="7" width="32" height="37" rx="6" fill="#ec9723" stroke="#834114" stroke-width="2"/><rect x="12" y="11" width="24" height="28" rx="3" fill="#fff2b9"/><rect x="17" y="4" width="14" height="10" rx="4" fill="#ffd74a" stroke="#9f5b19" stroke-width="2"/><path d="m16 23 3 3 5-6m-8 13 3 3 5-6m4-6h5m-5 10h5" fill="none" stroke="#287155" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="taskBadge"></span></button><section id="taskCard" aria-live="polite" hidden><div id="taskStars"></div><strong id="taskTitle"></strong><p id="taskCommand"></p></section><div id="taskArrow" aria-hidden="true" hidden></div><div id="towHint" role="status"></div><div id="acts" role="group" aria-label="Araç işlevleri"></div><button class="b" id="hn" aria-label="Korna"></button>
 <div class="ov on" id="st"><div id="startVehicles" aria-hidden="true"></div><button id="play">Oyna</button></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
@@ -746,7 +751,7 @@ timberSites.forEach(([x,z],site)=>{
     addCargo('log',.27+i*.035,x+i*2.2,z+(i%2)*.7,.22*(site-2)+i*.12,4.2+i*.7,site+i);
   }
 });
-const deliverySite={x:0,z:-26,radius:5.3};
+const deliverySite={x:0,z:-17,radius:5.3};
 const deliveryGroundColor='#26a96d';
 const deliveryRing=new THREE.Mesh(new THREE.RingGeometry(4.95,5.3,48),new THREE.MeshBasicMaterial({color:deliveryGroundColor,side:THREE.DoubleSide}));
 deliveryRing.rotation.x=-Math.PI/2;
@@ -843,6 +848,8 @@ function speakTask(text){
   taskVoice.pause();vehicleVoice.pause();window.speechSynthesis?.cancel();
   if(!clips[text]){taskVoice.removeAttribute('src');readTask(text);return}
   const file='./audio/tasks/'+clips[text]+'.mp3';
+  const version=cardVersion;
+  taskVoice.onended=()=>collapseTaskCard(version);
   taskVoice.src=file;
   taskVoice.play().catch(()=>{
     if(on&&taskVoice.getAttribute('src')===file)readTask(text);
@@ -853,6 +860,8 @@ function readTask(text){
   vehicleVoice.pause();
   speechSynthesis.cancel();
   const voice=new SpeechSynthesisUtterance(text);
+  const version=cardVersion;
+  voice.onend=()=>collapseTaskCard(version);
   voice.lang='tr-TR';voice.rate=.88;
   const local=speechSynthesis.getVoices().find(v=>v.localService&&v.lang.toLowerCase().startsWith('tr'));
   if(local)voice.voice=local;
@@ -881,12 +890,35 @@ function prepareTask(){
   }
   sandDelivered=0;
 }
+let cardTimer,cardVersion=0,cardAnimation=null;
+function collapseTaskCard(version){
+  if(version!==cardVersion)return;
+  clearTimeout(cardTimer);
+  const card=$('taskCard');
+  if(card.hidden)return;
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches||!card.animate){card.hidden=true;return}
+  const from=card.getBoundingClientRect(),to=$('deliveryGoal').getBoundingClientRect();
+  const dx=to.left+to.width/2-(from.left+from.width/2);
+  const dy=to.top+to.height/2-(from.top+from.height/2);
+  cardAnimation?.cancel();
+  cardAnimation=card.animate([
+    {transform:'translateX(-50%) scale(1)',opacity:1},
+    {transform:'translate(calc(-50% + '+dx+'px),'+dy+'px) scale(.13)',opacity:0}
+  ],{duration:460,easing:'cubic-bezier(.55,.05,.7,.45)'});
+  cardAnimation.onfinish=()=>{if(version===cardVersion)card.hidden=true};
+}
 function updateDeliveryGoal(){
-  const complete=taskStep===3;
-  const goal=$('deliveryGoal');
-  const command=complete?praise[(deliveries-1)%praise.length]:tasks[taskIndex].steps[taskStep][0];
-  goal.textContent=tasks[taskIndex].name+' · '+'⭐'.repeat(taskStep)+'☆'.repeat(3-taskStep)+' — '+command;
-  goal.classList.toggle('celebrate',complete);
+  const task=tasks[taskIndex],complete=taskStep===3;
+  $('taskBadge').textContent=taskStep+'/3';
+  $('taskStars').textContent='★'.repeat(taskStep)+'☆'.repeat(3-taskStep);
+  $('taskTitle').textContent=task.name;
+  $('taskCommand').textContent=complete?praise[(deliveries-1)%praise.length]:task.steps[taskStep][0];
+  if($('st').classList.contains('on'))return;
+  clearTimeout(cardTimer);
+  cardAnimation?.cancel();
+  const version=++cardVersion;
+  $('taskCard').hidden=false;
+  cardTimer=setTimeout(()=>collapseTaskCard(version),on?9500:3600);
 }
 function celebrateTask(){
   if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
@@ -959,7 +991,7 @@ function drawTaskArrow(){
   arrow.style.transform='translate(-50%,-50%) rotate('+rotation+'rad)';
   arrow.hidden=false;
 }
-$('deliveryGoal').onclick=announceTask;
+$('deliveryGoal').onclick=()=>{updateDeliveryGoal();announceTask()};
 updateDeliveryGoal();
 function inBed(x,z){const h=trk.g.rotation.y,dx=x-trk.g.position.x,dz=z-trk.g.position.z,f=dx*Math.sin(h)+dz*Math.cos(h),l=dx*Math.cos(h)-dz*Math.sin(h);return f>-2.4&&f<.7&&Math.abs(l)<1.1}
 function loadOnTruck(it){const D=trk.g.userData.st.pv.dmp;if(!D)return false;const c=trk.cargo,cap=it.kind==='pallet'?2:it.kind==='steel'?1:3;if(c.some(q=>q.kind!=it.kind)||c.length>=cap)return false;const n=c.length;let sx,sy,sz;
@@ -1305,9 +1337,9 @@ function buildVehicleRain(){
   }
 }
 buildVehicleRain();
-$('play').onclick=()=>{const Audio=window.AudioContext||window.webkitAudioContext;if(Audio){ac=new Audio();engine()}$('st').classList.remove('on');prepareTask();announceTask()};
+$('play').onclick=()=>{const Audio=window.AudioContext||window.webkitAudioContext;if(Audio){ac=new Audio();engine()}$('st').classList.remove('on');prepareTask();updateDeliveryGoal();announceTask()};
 $('hn').onclick=horn;
-$('snd').onclick=()=>{on=!on;if(effects)effects.master.gain.setTargetAtTime(on?1:0,ac.currentTime,.02);$('snd').setAttribute('aria-pressed',String(on));if(!on){taskVoice.pause();vehicleVoice.pause();effects?.horn?.source.stop();if(effects)effects.horn=null;window.speechSynthesis?.cancel()}};
+$('snd').onclick=()=>{on=!on;if(effects)effects.master.gain.setTargetAtTime(on?1:0,ac.currentTime,.02);$('snd').setAttribute('aria-pressed',String(on));if(!on){collapseTaskCard(cardVersion);taskVoice.pause();vehicleVoice.pause();effects?.horn?.source.stop();if(effects)effects.horn=null;window.speechSynthesis?.cancel()}};
 switchTo(VB.findIndex(d=>d.n=='Kepçe'),true);
 // ---- döngü
 function tick(){requestAnimationFrame(tick);const dt=Math.min(Math.max(clock.getDelta(),.001),.05);time+=dt;const F=fleet[ci],k=cur.z||1,rv=F.r,previousHeading=hd;let want=0,sA=null,yaw=0;
