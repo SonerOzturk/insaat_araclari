@@ -436,6 +436,17 @@ function buildSiteEdge(){
 buildSiteEdge();
 // ---- ses
 let ac,on=true;
+const vehicleNameFiles={
+  'Kamyon':'kamyon','Kepçe':'kepce','Pençeli':'penceli',
+  'Asfalt silindiri':'silindir','Forklift':'forklift','Çekici':'cekici'
+};
+const vehicleVoice=new Audio();
+function speakVehicleName(name){
+  if(!on)return;
+  vehicleVoice.pause();
+  vehicleVoice.src='./audio/'+vehicleNameFiles[name]+'.mp3';
+  vehicleVoice.play().catch(()=>{});
+}
 const motorSounds={
   Kamyon:[37,1,145,214],Kepçe:[30,.77,133,178],Pençeli:[31,.82,122,168],
   'Asfalt silindiri':[28,.63,155,196],Forklift:[47,1.1,245,310],Çekici:[42,.93,170,227]
@@ -1002,7 +1013,10 @@ function buildVehiclePicker(){
     icon.className='vehicle-art';icon.setAttribute('aria-hidden','true');
     icon.style.backgroundPositionX=(100*index/(VB.length-1))+'%';
     button.append(icon,label);
-    button.onclick=()=>switchTo(index);
+    button.onclick=()=>{
+      switchTo(index);
+      speakVehicleName(vehicle.n);
+    };
     $('bar').append(button);
     const startIcon=icon.cloneNode();
     startIcon.classList.add('start-vehicle');
@@ -1012,7 +1026,7 @@ function buildVehiclePicker(){
 buildVehiclePicker();
 $('play').onclick=()=>{const Audio=window.AudioContext||window.webkitAudioContext;if(Audio){ac=new Audio();engine()}$('st').classList.remove('on')};
 $('hn').innerHTML=actionIcon('horn');$('hn').onclick=horn;
-$('snd').onclick=()=>{on=!on;$('snd').textContent=on?'🔊':'🔇';$('snd').setAttribute('aria-pressed',String(on));if(!on)window.speechSynthesis?.cancel()};
+$('snd').onclick=()=>{on=!on;$('snd').textContent=on?'🔊':'🔇';$('snd').setAttribute('aria-pressed',String(on));if(!on){vehicleVoice.pause();window.speechSynthesis?.cancel()}};
 switchTo(VB.findIndex(d=>d.n=='Kepçe'),true);
 // ---- döngü
 function tick(){requestAnimationFrame(tick);const dt=Math.min(Math.max(clock.getDelta(),.001),.05);time+=dt;if(time-dt-lastDelivery<3&&time-lastDelivery>=3)updateDeliveryGoal();const F=fleet[ci],k=cur.z||1,rv=F.r,previousHeading=hd;let want=0,sA=null,yaw=0;
