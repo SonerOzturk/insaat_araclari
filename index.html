@@ -447,27 +447,64 @@ function speakVehicleName(name){
   vehicleVoice.src='./audio/'+vehicleNameFiles[name]+'.mp3?v=2';
   vehicleVoice.play().catch(()=>{});
 }
-const motorSounds={
-  Kamyon:[37,1,145,214],Kepçe:[30,.77,133,178],Pençeli:[31,.82,122,168],
-  'Asfalt silindiri':[28,.63,155,196],Forklift:[47,1.1,245,310],Çekici:[42,.93,170,227]
+const engineSounds={
+  Kamyon:'truck',Kepçe:'excavator',Pençeli:'excavator',
+  'Asfalt silindiri':'excavator',Forklift:'forklift',Çekici:'truck'
 };
-function horn(){
-  if(!on||!ac)return;
-  const now=ac.currentTime,gain=ac.createGain(),filter=ac.createBiquadFilter();
-  filter.type='lowpass';filter.frequency.value=1350;
-  filter.connect(gain);gain.connect(ac.destination);
-  gain.gain.setValueAtTime(.001,now);
-  gain.gain.exponentialRampToValueAtTime(.17,now+.035);
-  gain.gain.exponentialRampToValueAtTime(.12,now+.29);
-  gain.gain.exponentialRampToValueAtTime(.001,now+.46);
-  const base=motorSounds[cur.n][3];
-  for(const ratio of [1,1.27]){
-    const note=ac.createOscillator();
-    note.type='sawtooth';note.frequency.value=base*ratio;
-    note.connect(filter);note.start(now);note.stop(now+.48);
-    note.onended=()=>note.disconnect();
+let effects=null;
+function engine(){
+  if(!ac||effects)return;
+  const master=ac.createGain();
+  master.gain.value=on?1:0;
+  master.connect(ac.destination);
+  effects={master,buffers:{},motor:null,hydraulic:null,horn:null,reverse:null};
+  for(const name of ['truck','excavator','forklift','hydraulics','horn','reverse']){
+    fetch('./audio/effects/'+name+'.mp3')
+      .then(response=>{if(!response.ok)throw Error(name);return response.arrayBuffer()})
+      .then(bytes=>ac.decodeAudioData(bytes))
+      .then(buffer=>{effects.buffers[name]=buffer})
+      .catch(error=>console.warn('Ses efekti yüklenemedi',name,error));
   }
-  setTimeout(()=>{filter.disconnect();gain.disconnect()},550);
+}
+function startEffect(name,volume,loop=false){
+  const buffer=effects?.buffers[name];
+  if(!buffer)return null;
+  const source=ac.createBufferSource(),gain=ac.createGain();
+  source.buffer=buffer;
+  source.loop=loop;
+  gain.gain.value=volume;
+  source.connect(gain);
+  gain.connect(effects.master);
+  source.onended=()=>{source.disconnect();gain.disconnect()};
+  source.start();
+  return {name,source,gain};
+}
+function horn(){
+  if(!on||!effects)return;
+  effects.horn?.source.stop();
+  effects.horn=startEffect('horn',.42);
+}
+function updateEngine(vehicle,speed){
+  if(!effects)return;
+  const name=engineSounds[vehicle.d.n],now=ac.currentTime;
+  if(effects.motor?.name!==name){
+    const previous=effects.motor;
+    if(previous){
+      previous.gain.gain.setTargetAtTime(0,now,.035);
+      previous.source.stop(now+.16);
+    }
+    effects.motor=startEffect(name,0,true);
+  }
+  if(effects.motor){
+    effects.motor.source.playbackRate.setTargetAtTime(1+speed*.034,now,.11);
+    effects.motor.gain.gain.setTargetAtTime(.18+speed*.016,now,.10);
+  }
+  const state=vehicle.g.userData.st;
+  const flags=state.flag;
+  const pumping=Boolean(state.ld||flags.fup||flags.fdn||flags.aup||flags.adn||
+    Object.values(state.pv).some(pivot=>Math.abs(pivot.ang-pivot.tgt)>.025));
+  if(pumping&&!effects.hydraulic)effects.hydraulic=startEffect('hydraulics',0,true);
+  if(effects.hydraulic)effects.hydraulic.gain.gain.setTargetAtTime(pumping?.27:0,now,.075);
 }
 // ---- toz
 const DU={n:90,pos:new Float32Array(270),vel:new Float32Array(270),life:new Float32Array(90),i:0};DU.g=new THREE.BufferGeometry();DU.g.setAttribute('position',new THREE.BufferAttribute(DU.pos,3));for(let q=0;q<90;q++)DU.pos[q*3+1]=-50;
@@ -477,41 +514,6 @@ function dustStep(dt){for(let q=0;q<DU.n;q++)if(DU.life[q]>0){DU.life[q]-=dt;for
 const SF={n:120,pos:new Float32Array(360),vel:new Float32Array(360),life:new Float32Array(120),i:0};SF.g=new THREE.BufferGeometry();SF.g.setAttribute('position',new THREE.BufferAttribute(SF.pos,3));for(let q=0;q<120;q++)SF.pos[q*3+1]=-50;SF.m=new THREE.Points(SF.g,new THREE.PointsMaterial({color:sandColor,size:.45}));SF.m.frustumCulled=false;scene.add(SF.m);
 function grains(x,yy,z,n,vx,vz){for(let c=0;c<n;c++){const q=SF.i++%SF.n;SF.pos.set([x+rnd(-.5,.5),yy,z+rnd(-.5,.5)],q*3);SF.vel.set([vx+rnd(-.4,.4),rnd(-.5,.8),vz+rnd(-.4,.4)],q*3);SF.life[q]=2}}
 function grainStep(dt){for(let q=0;q<SF.n;q++)if(SF.life[q]>0){SF.life[q]-=dt;SF.vel[q*3+1]-=12*dt;for(let a=0;a<3;a++)SF.pos[q*3+a]+=SF.vel[q*3+a]*dt;if(SF.pos[q*3+1]<groundH(SF.pos[q*3],SF.pos[q*3+2])+.1||SF.life[q]<=0){SF.life[q]=0;SF.pos[q*3+1]=-50}}SF.g.attributes.position.needsUpdate=true}
-let eng=null;
-function engine(){
-  if(!ac||eng)return;
-  const pulse=ac.createOscillator(),rumble=ac.createOscillator();
-  const lowpass=ac.createBiquadFilter(),air=ac.createBiquadFilter();
-  const airGain=ac.createGain(),master=ac.createGain();
-  pulse.type='sawtooth';rumble.type='triangle';
-  lowpass.type='lowpass';air.type='bandpass';air.frequency.value=620;air.Q.value=.55;
-  const count=ac.sampleRate,buffer=ac.createBuffer(1,count,ac.sampleRate),data=buffer.getChannelData(0);
-  for(let i=0;i<count;i++)data[i]=rnd(-1,1);
-  const noise=ac.createBufferSource();
-  noise.buffer=buffer;noise.loop=true;
-  pulse.connect(lowpass);rumble.connect(lowpass);lowpass.connect(master);
-  noise.connect(air);air.connect(airGain);airGain.connect(master);
-  master.gain.value=0;master.connect(ac.destination);
-  pulse.start();rumble.start();noise.start();
-  const beeper=ac.createOscillator(),reverseGain=ac.createGain();
-  beeper.type='triangle';beeper.frequency.value=860;
-  reverseGain.gain.value=0;
-  beeper.connect(reverseGain);reverseGain.connect(ac.destination);beeper.start();
-  eng={pulse,rumble,lowpass,airGain,master,reverseGain};
-}
-function updateEngine(vehicle,speed){
-  if(!eng)return;
-  const [idle,rev,cutoff]=motorSounds[vehicle.d.n],now=ac.currentTime;
-  const rpm=idle+speed*4.9*rev;
-  const state=vehicle.g.userData.st;
-  const pumping=state.ld||Object.values(state.flag).some(Boolean)||
-    Object.values(state.pv).some(p=>Math.abs(p.ang-p.tgt)>.025);
-  eng.pulse.frequency.setTargetAtTime(rpm,now,.11);
-  eng.rumble.frequency.setTargetAtTime(rpm*.5,now,.11);
-  eng.lowpass.frequency.setTargetAtTime(cutoff+speed*23,now,.13);
-  eng.airGain.gain.setTargetAtTime(pumping?.53:.13+speed*.025,now,.12);
-  eng.master.gain.setTargetAtTime(on?.055+speed*.005:0,now,.08);
-}
 // ---- araç filosu: hepsi sahada, durumları saklanır
 let ci=0,me,cur,px=0,pz=0,y=0,tilt=0,hd=0,sp=0,touch=null,susp=0,fr=0;const clock=new THREE.Clock();
 const cargo=[];
@@ -946,15 +948,21 @@ if(n==='Asfalt silindiri'&&!F.rollPaused&&v.sp>.5){[-1.5,0,1.5].forEach(o=>sandF
 function trkStep(dt){const st=trk.g.userData.st,q=st.pv.dmp;
 if(q&&q.ang>.6&&trk.load>0){const d=Math.min(trk.load,28*dt),h=trk.g.rotation.y,tx=trk.g.position.x,tz=trk.g.position.z;trk.load-=d;grains(tx-Math.sin(h)*2.5,groundH(tx,tz)+1.1,tz-Math.cos(h)*2.5,3,-Math.sin(h)*1.8,-Math.cos(h)*1.8);dust(tx-Math.sin(h)*3.9,.6,tz-Math.cos(h)*3.9,1,1);sandPut(tx-Math.sin(h)*3.9,tz-Math.cos(h)*3.9,1.6,d)}
 if(st.bed){const s=trk.load/TCAP;st.bed.visible=s>.01;st.bed.scale.set(1.4,.05+1.05*s,.8);st.bed.position.set(1.55,.1,0)}}
-let reverseSince=null;
+let nextReverseBeep=0;
 function updateReverseWarning(vehicle,reversing){
   vehicle.reverseLights.emissiveIntensity=reversing?1.7:0;
-  if(reversing){
-    if(reverseSince===null)reverseSince=time;
-  }else reverseSince=null;
-  if(!eng)return;
-  const audible=on&&reverseSince!==null&&(time-reverseSince)% .82<.23;
-  eng.reverseGain.gain.setTargetAtTime(audible?.065:0,ac.currentTime,.015);
+  if(!reversing||!on){
+    nextReverseBeep=0;
+    if(effects?.reverse){
+      effects.reverse.source.stop();
+      effects.reverse=null;
+    }
+    return;
+  }
+  if(effects?.buffers.reverse&&time>=nextReverseBeep){
+    effects.reverse=startEffect('reverse',.31);
+    nextReverseBeep=time+.82;
+  }
 }
 function switchTo(i,first){$('towHint').textContent='';if(fleet[i].towedBy)detachTow(fleet[i].towedBy);if(!first){const F=fleet[ci];updateReverseWarning(F,false);for(const id in HOLD)F.g.userData.st.flag[id]=false;F.x=px;F.z=pz;F.hd=hd;F.y=y;F.tilt=tilt;F.susp=susp;F.sp=0}
 ci=i;const F=fleet[i];px=F.x;pz=F.z;hd=F.hd;y=F.y;tilt=F.tilt;susp=F.susp;sp=0;cur=F.d;me=F.g;touch=null;buildActs();document.querySelectorAll('#bar .v').forEach((b,k)=>{b.classList.toggle('on',k===i);b.setAttribute('aria-pressed',String(k===i))})}
@@ -1026,7 +1034,7 @@ function buildVehiclePicker(){
 buildVehiclePicker();
 $('play').onclick=()=>{const Audio=window.AudioContext||window.webkitAudioContext;if(Audio){ac=new Audio();engine()}$('st').classList.remove('on')};
 $('hn').innerHTML=actionIcon('horn');$('hn').onclick=horn;
-$('snd').onclick=()=>{on=!on;$('snd').textContent=on?'🔊':'🔇';$('snd').setAttribute('aria-pressed',String(on));if(!on){vehicleVoice.pause();window.speechSynthesis?.cancel()}};
+$('snd').onclick=()=>{on=!on;if(effects)effects.master.gain.setTargetAtTime(on?1:0,ac.currentTime,.02);$('snd').textContent=on?'🔊':'🔇';$('snd').setAttribute('aria-pressed',String(on));if(!on){vehicleVoice.pause();effects?.horn?.source.stop();if(effects)effects.horn=null;window.speechSynthesis?.cancel()}};
 switchTo(VB.findIndex(d=>d.n=='Kepçe'),true);
 // ---- döngü
 function tick(){requestAnimationFrame(tick);const dt=Math.min(Math.max(clock.getDelta(),.001),.05);time+=dt;if(time-dt-lastDelivery<3&&time-lastDelivery>=3)updateDeliveryGoal();const F=fleet[ci],k=cur.z||1,rv=F.r,previousHeading=hd;let want=0,sA=null,yaw=0;
