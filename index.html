@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Yardımcı Arabalar</title>
+<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>Yardımcı Arabalar</title>
 <meta name="application-name" content="İnşaat Araçları">
 <meta name="apple-mobile-web-app-title" content="İnşaat Araçları">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -115,6 +115,7 @@ body{--task-row:calc(100px + env(safe-area-inset-top));--task-icon-size:clamp(43
 #acts .action-art{width:min(40%,82px);flex-shrink:0}
 #hn{width:76px;height:76px;right:max(12px,env(safe-area-inset-right));background-size:82%;background-repeat:no-repeat}
 @media(prefers-reduced-motion:no-preference){#acts .a span{animation:command-in .28s ease-out}@keyframes command-in{from{opacity:.25;transform:translateY(5px) scale(.9)}to{opacity:1;transform:none}}}
+body canvas,body button,#st,#bar,#acts,#cameraControls{touch-action:none}
 </style></head><body>
 <div id="bar" role="group" aria-label="Araç seçimi"></div><button class="b" id="snd" aria-label="Oyun sesi" aria-pressed="true"><svg viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="speakerGold" x2="0" y2="100%"><stop stop-color="#fff59a"/><stop offset=".55" stop-color="#ffcd36"/><stop offset="1" stop-color="#f38318"/></linearGradient></defs><path d="M5 18h9l12-9a2 2 0 0 1 3 2v26a2 2 0 0 1-3 2l-12-9H5a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2Z" fill="url(#speakerGold)" stroke="#a65218" stroke-width="2.5"/><path d="M7 21h7l11-8" fill="none" stroke="#fff8bd" stroke-width="2" stroke-linecap="round"/><path class="sound-waves" d="M34 17q7 7 0 14m5-20q12 13 0 26" fill="none" stroke="#cb681b" stroke-width="3.2" stroke-linecap="round"/></svg></button><button id="deliveryGoal" type="button" aria-label="Görevi göster ve tekrar dinle"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="8" y="7" width="32" height="37" rx="6" fill="#ec9723" stroke="#834114" stroke-width="2"/><rect x="12" y="11" width="24" height="28" rx="3" fill="#fff2b9"/><rect x="17" y="4" width="14" height="10" rx="4" fill="#ffd74a" stroke="#9f5b19" stroke-width="2"/><path d="m16 23 3 3 5-6m-8 13 3 3 5-6m4-6h5m-5 10h5" fill="none" stroke="#287155" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="taskBadge"></span></button><section id="taskCard" aria-live="polite" hidden><div id="taskStars"></div><strong id="taskTitle"></strong><p id="taskCommand"></p></section><div id="taskArrow" aria-hidden="true" hidden></div><div id="towHint" role="status"></div><div id="cameraControls" role="group" aria-label="Harita görünümü"><button type="button" id="zoomOut" aria-label="Uzaklaştır">−</button><button type="button" id="mapAll" aria-label="Genel görünüm" aria-pressed="false">•</button><button type="button" id="zoomIn" aria-label="Yakınlaştır">+</button></div><div id="acts" role="group" aria-label="Araç işlevleri"></div><button class="b" id="hn" aria-label="Korna"></button>
 <div class="ov on" id="st">
@@ -1352,6 +1353,24 @@ function updateReverseWarning(vehicle,reversing){
 function switchTo(i,first){$('towHint').textContent='';if(fleet[i].towedBy)detachTow(fleet[i].towedBy);if(!first){const F=fleet[ci];updateReverseWarning(F,false);for(const id in HOLD)F.g.userData.st.flag[id]=false;F.x=px;F.z=pz;F.hd=hd;F.y=y;F.tilt=tilt;F.susp=susp;F.sp=0}
 ci=i;const F=fleet[i];px=F.x;pz=F.z;hd=F.hd;y=F.y;tilt=F.tilt;susp=F.susp;sp=0;cur=F.d;me=F.g;touch=null;refresh();document.querySelectorAll('#bar .v').forEach((b,k)=>{b.classList.toggle('on',k===i);b.setAttribute('aria-pressed',String(k===i))})}
 for(const event of ['contextmenu','selectstart','dragstart'])document.addEventListener(event,e=>e.preventDefault());
+// Keep touch gestures inside the game on browsers with native smart zoom.
+for(const type of ['dblclick','gesturestart','gesturechange']){
+  document.addEventListener(type,event=>event.preventDefault(),{passive:false});
+}
+let lastSurfaceTap=null;
+document.addEventListener('touchend',event=>{
+  const point=event.changedTouches[0];
+  if(!point||event.touches.length||event.target.closest('button')){
+    lastSurfaceTap=null;
+    return;
+  }
+  const now=performance.now();
+  if(lastSurfaceTap && now-lastSurfaceTap.time<350 &&
+     Math.hypot(point.clientX-lastSurfaceTap.x,point.clientY-lastSurfaceTap.y)<32){
+    event.preventDefault();
+  }
+  lastSurfaceTap={time:now,x:point.clientX,y:point.clientY};
+},{passive:false});
 const cv=R.domElement;
 const rearRay=new THREE.Raycaster(),rearPointer=new THREE.Vector2();
 const drivePlane=new THREE.Plane(new THREE.Vector3(0,1,0),0),drivePoint=new THREE.Vector3();
@@ -1420,14 +1439,24 @@ buildVehiclePicker();
 $('play').onclick=()=>{const Audio=window.AudioContext||window.webkitAudioContext;if(Audio){ac=new Audio();engine()}$('st').classList.remove('on');prepareTask();updateDeliveryGoal();announceTask()};
 $('hn').onclick=horn;
 $('snd').onclick=()=>{on=!on;if(effects)effects.master.gain.setTargetAtTime(on?1:0,ac.currentTime,.02);$('snd').setAttribute('aria-pressed',String(on));if(!on){collapseTaskCard(cardVersion);taskVoice.pause();vehicleVoice.pause();effects?.horn?.source.stop();if(effects)effects.horn=null;window.speechSynthesis?.cancel()}};
-let zoom=1.45,overview=false;
+let zoom=1.12,overview=false;
+const siteBounds=new THREE.Box3(),siteCenter=new THREE.Vector3(),siteSize=new THREE.Vector3();
+function measureSite(){
+  siteBounds.makeEmpty();
+  for(const vehicle of fleet)siteBounds.expandByObject(vehicle.g);
+  for(const item of cargo)siteBounds.expandByObject(item.g);
+  siteBounds.expandByObject(deliveryRing);
+  siteBounds.getCenter(siteCenter);
+  siteBounds.getSize(siteSize);
+}
 const cameraGoal=new THREE.Vector3(),cameraFocus=new THREE.Vector3(),focusGoal=new THREE.Vector3();
 function setCamera(step){
   if(step===0)overview=!overview;
-  else{overview=false;zoom=THREE.MathUtils.clamp(zoom*Math.pow(1.25,step),.75,3.6)}
+  else{overview=false;zoom=THREE.MathUtils.clamp(zoom*Math.pow(1.25,step),.75,2)}
+  if(overview)measureSite();
   $('mapAll').setAttribute('aria-pressed',String(overview));
   scene.fog.near=overview?1600:70;scene.fog.far=overview?2300:180;
-  $('zoomOut').disabled=!overview&&zoom>=3.6;
+  $('zoomOut').disabled=!overview&&zoom>=2;
   $('zoomIn').disabled=!overview&&zoom<=.75;
 }
 $('mapAll').onclick=()=>setCamera(0);
@@ -1489,9 +1518,11 @@ const towing=fleet.find(v=>v.tow);
 if(towing)drawTow(towing);
 fleet.forEach(v=>{stepSt(v.g,dt);vehStep(v,dt)});cargoStep(dt);trkStep(dt);relaxStep();dustStep(dt);grainStep(dt);if(Math.abs(sp)>3&&fr%3==0)dust(px-fx*2.2,groundH(px,pz)+.25,pz-fz*2.2,1,.8);updateEngine(F,Math.min(Math.abs(sp),8));updateReverseWarning(F,want<0||sp<-.15);
 let n=0;for(const q of dirty){if(n++<14){updChunk(chunks[q]);dirty.delete(q)}}
-const fit=91/Math.tan(THREE.MathUtils.degToRad(cam.fov/2))/Math.min(1,cam.aspect);
-const targetX=overview?0:px,targetZ=overview?0:pz,targetY=overview?0:y*.8;
-cameraGoal.set(targetX,targetY+(overview?fit:16*zoom),targetZ+(overview?fit*.15:20*zoom));
+if(overview && fr%60===0)measureSite();
+const halfView=Math.tan(THREE.MathUtils.degToRad(cam.fov/2));
+const fit=siteSize.y/2+Math.max(siteSize.z/2,siteSize.x/(2*cam.aspect))*1.06/halfView;
+const targetX=overview?siteCenter.x:px,targetZ=overview?siteCenter.z:pz,targetY=overview?siteCenter.y:y*.8;
+cameraGoal.set(targetX,targetY+(overview?fit:16*zoom),targetZ+(overview ? .001 : 20*zoom));
 cam.position.lerp(cameraGoal,1-Math.exp(-dt*7));
 cameraFocus.lerp(focusGoal.set(targetX,targetY,targetZ),1-Math.exp(-dt*7));
 cam.lookAt(cameraFocus);
