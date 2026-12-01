@@ -769,11 +769,10 @@ const towVehicle=()=>fleet.find(v=>v.d.n==='Çekici');
 const inside=p=>p&&inDelivery(p.x,p.z);
 const atSite=item=>item?.s==='ground'&&inside(item.g.position);
 const carrying=(vehicle)=>taskItem&&vehicle()?.hold===taskItem;
-const sandTarget=new THREE.Vector3(2,0,-2);
 const rollerTarget=new THREE.Vector3(-30,0,0);
 const tasks=[
   {name:'Kum teslimatı',steps:[
-    ['Kepçeyle kumu kaz.',()=>sandTarget,()=>fleet.find(v=>v.d.n==='Kepçe').g.userData.st.carry>=3],
+    ['Kepçeyle kumu kaz.',()=>null,()=>fleet.find(v=>v.d.n==='Kepçe').g.userData.st.carry>=3],
     ['Kumu kamyona yükle.',taskTruck,()=>trk.load>=3],
     ['Kamyonu yeşil alana sür ve kumu boşalt.',deliveryTarget,()=>sandDelivered>=2]
   ]},
@@ -880,7 +879,6 @@ function prepareTask(){
     taskItem.g.rotation.set(0,0,0);
     taskItem.wasCarried=false;taskItem.lastCarrier=null;
   }
-  if(taskIndex===0&&groundH(sandTarget.x,sandTarget.z)<.5)sandPut(sandTarget.x,sandTarget.z,2.5,18);
   sandDelivered=0;
 }
 function updateDeliveryGoal(){
@@ -1107,6 +1105,37 @@ function stepExcavator(v,dt){
     rig.bkt.ang=rig.bkt.tgt=rig.bkt.p.rotation.z+=correction;
   }
   const tip=rig.bkt.p.localToWorld(bucketTip.set(-.97,-.13,0));
+  const cutting=digging&&t>=1.05&&t<2.67;
+  if(cutting){
+    // Lower the boom until the teeth reach the surface. Counter-rotate
+    // the bucket so the adjustment preserves its cutting angle.
+    const baseArm=rig.arm.ang,baseBucket=rig.bkt.ang;
+    const fade=Math.min(1,(t-1.05)/.15,(2.67-t)/.32);
+    const loweringLimit=.95*fade;
+    function setReach(distance){
+      rig.arm.p.rotation.z=baseArm-distance;
+      rig.bkt.p.rotation.z=baseBucket+distance;
+      rig.bkt.p.localToWorld(tip.set(-.97,-.13,0));
+      return tip.y-groundH(tip.x,tip.z);
+    }
+    if(tip.y-groundH(tip.x,tip.z)>.10){
+      let low=0,high=loweringLimit;
+      for(let sample=1;sample<=12;sample++){
+        high=loweringLimit*sample/12;
+        if(setReach(high)<=.10){
+          for(let n=0;n<6;n++){
+            const mid=(low+high)/2;
+            if(setReach(mid)>.10)low=mid;else high=mid;
+          }
+          break;
+        }
+        low=high;
+      }
+      setReach(high);
+      rig.arm.ang=rig.arm.tgt=rig.arm.p.rotation.z;
+      rig.bkt.ang=rig.bkt.tgt=rig.bkt.p.rotation.z;
+    }
+  }
   const surface=groundH(tip.x,tip.z);
   if(digging&&t>=1.2&&t<=2.35&&tip.y<=surface+.32){
     const amount=sandTake(tip.x,tip.z,1.45,Math.min(CB-st.carry,55*dt),-1.4);
