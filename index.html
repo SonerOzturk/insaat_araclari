@@ -75,8 +75,13 @@ canvas{display:block;width:100%;height:100%}
 #taskConfetti{position:fixed;inset:0;pointer-events:none;z-index:10;overflow:hidden}
 #taskConfetti i{position:absolute;left:50%;top:52%;width:9px;height:13px;border-radius:2px;animation:task-confetti 1.55s ease-out both}
 @keyframes task-confetti{0%{transform:scale(.4);opacity:1}38%{transform:translate(calc(var(--x) * .6),var(--rise)) rotate(calc(var(--spin) * .55));opacity:1}100%{transform:translate(var(--x),48vh) rotate(var(--spin));opacity:0}}
+#taskArrow{width:clamp(35px,9vw,54px);aspect-ratio:87/112;background:url('./ui/task-arrow.png') center/contain no-repeat;filter:drop-shadow(0 3px 3px #38221180)}
+#taskArrow[hidden],body:has(#st.on) #taskArrow{display:none}
+#hn{padding:0;background:transparent url('./ui/horn.png') center/cover no-repeat;box-shadow:0 4px 0 #8d2d1a75}
+#snd{background:#fff3d4 url('./ui/sound-note.png') center/68% auto no-repeat;border:2px solid #f3b341}
+#snd[aria-pressed="false"]::after{content:"";position:absolute;left:12%;top:46%;width:76%;height:12%;border-radius:8px;background:#de4c23;box-shadow:0 0 0 2px #fff3d4;transform:rotate(-44deg)}
 </style></head><body>
-<div id="bar" role="group" aria-label="Araç seçimi"></div><button class="b" id="snd" aria-label="Ses" aria-pressed="true">🔊</button><button id="deliveryGoal" type="button" aria-label="Görevi tekrar dinle"></button><div id="taskArrow" aria-hidden="true" hidden>⬇</div><div id="towHint" role="status"></div><div id="acts" role="group" aria-label="Araç işlevleri"></div><button class="b" id="hn" aria-label="Korna"></button>
+<div id="bar" role="group" aria-label="Araç seçimi"></div><button class="b" id="snd" aria-label="Ses" aria-pressed="true"></button><button id="deliveryGoal" type="button" aria-label="Görevi tekrar dinle"></button><div id="taskArrow" aria-hidden="true" hidden></div><div id="towHint" role="status"></div><div id="acts" role="group" aria-label="Araç işlevleri"></div><button class="b" id="hn" aria-label="Korna"></button>
 <div class="ov on" id="st"><div id="startVehicles" aria-hidden="true"></div><button id="play">Oyna</button></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
@@ -787,12 +792,21 @@ function inDelivery(x,z){return Math.hypot(x-deliverySite.x,z-deliverySite.z)<=d
 function prepareTask(){
   const task=tasks[taskIndex];
   taskItem=null;
-  let best=Infinity;
+  let best=Infinity,fallback=null;
   if(task.type)for(const item of cargo){
-    if((item.kind!==task.type&&item.sub!==task.type)||item.s!=='ground'||inDelivery(item.g.position.x,item.g.position.z))continue;
+    if((item.kind!==task.type&&item.sub!==task.type)||item.s!=='ground')continue;
+    if(inDelivery(item.g.position.x,item.g.position.z)){fallback??=item;continue}
     const distance=Math.hypot(item.g.position.x-px,item.g.position.z-pz);
     if(distance<best){best=distance;taskItem=item}
   }
+  if(!taskItem&&fallback){
+    taskItem=fallback;
+    const x=task.type==='steel'?-8:8,z=-31;
+    taskItem.g.position.set(x,groundH(x,z)+taskItem.r,z);
+    taskItem.g.rotation.set(0,0,0);
+    taskItem.wasCarried=false;taskItem.lastCarrier=null;
+  }
+  if(task.point&&groundH(task.point.x,task.point.z)<.5)sandPut(task.point.x,task.point.z,2.5,18);
   sandDelivered=0;
 }
 function updateDeliveryGoal(){
@@ -839,10 +853,11 @@ function creditSand(x,z,amount){
 }
 function drawTaskArrow(){
   const arrow=$('taskArrow');
+  if($('st').classList.contains('on')){arrow.hidden=true;return}
   const task=tasks[taskIndex];
   const target=taskItem?.g.position||task.point;
   const destination=taskItem?.s==='carried'||taskItem?.s==='truck'||(taskIndex===0&&(fleet.some(v=>v.g.userData.st.carry>0)||trk.load>0));
-  if(!target){arrow.hidden=true;return}
+  if(!target){prepareTask();arrow.hidden=true;return}
   const x=destination?deliverySite.x:target.x,z=destination?deliverySite.z:target.z;
   const elevation=destination||!taskItem?groundH(x,z):target.y;
   taskPoint.set(x,elevation+1.3,z).project(cam);
@@ -1152,8 +1167,8 @@ function buildVehiclePicker(){
 }
 buildVehiclePicker();
 $('play').onclick=()=>{const Audio=window.AudioContext||window.webkitAudioContext;if(Audio){ac=new Audio();engine()}$('st').classList.remove('on');prepareTask();announceTask()};
-$('hn').innerHTML=actionIcon('horn');$('hn').onclick=horn;
-$('snd').onclick=()=>{on=!on;if(effects)effects.master.gain.setTargetAtTime(on?1:0,ac.currentTime,.02);$('snd').textContent=on?'🔊':'🔇';$('snd').setAttribute('aria-pressed',String(on));if(!on){taskVoice.pause();vehicleVoice.pause();effects?.horn?.source.stop();if(effects)effects.horn=null;window.speechSynthesis?.cancel()}};
+$('hn').onclick=horn;
+$('snd').onclick=()=>{on=!on;if(effects)effects.master.gain.setTargetAtTime(on?1:0,ac.currentTime,.02);$('snd').setAttribute('aria-pressed',String(on));if(!on){taskVoice.pause();vehicleVoice.pause();effects?.horn?.source.stop();if(effects)effects.horn=null;window.speechSynthesis?.cancel()}};
 switchTo(VB.findIndex(d=>d.n=='Kepçe'),true);
 // ---- döngü
 function tick(){requestAnimationFrame(tick);const dt=Math.min(Math.max(clock.getDelta(),.001),.05);time+=dt;if(time-dt-lastDelivery<3&&time-lastDelivery>=3)updateDeliveryGoal();const F=fleet[ci],k=cur.z||1,rv=F.r,previousHeading=hd;let want=0,sA=null,yaw=0;
