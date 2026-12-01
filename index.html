@@ -760,28 +760,73 @@ signContext.fillText('📦',64,64);
 const marker=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(deliverySign)}));
 marker.position.set(deliverySite.x,3,deliverySite.z);marker.scale.set(2.7,2.7,1);scene.add(marker);
 
+const taskTruck=()=>trk.g.position;
+const deliveryTarget=()=>deliverySite;
+const cargoTarget=()=>taskItem?.g.position;
+const forkTargets=()=>fleet.find(v=>v.d.n==='Forklift');
+const clawTargets=()=>fleet.find(v=>v.d.n==='Pençeli');
+const towVehicle=()=>fleet.find(v=>v.d.n==='Çekici');
+const inside=p=>p&&inDelivery(p.x,p.z);
+const atSite=item=>item?.s==='ground'&&inside(item.g.position);
+const carrying=(vehicle)=>taskItem&&vehicle()?.hold===taskItem;
+const sandTarget=new THREE.Vector3(2,0,-2);
+const rollerTarget=new THREE.Vector3(-30,0,0);
 const tasks=[
-  {text:'Kumu yeşil alana dök.',point:new THREE.Vector3(2,0,-2)},
-  {text:'Boruları pençeli ekskavatörle yeşil alana götür.',type:'steel',carrier:'Pençeli'},
-  {text:'Tuğlaları forkliftle yeşil alana götür.',type:'brick',carrier:'Forklift'}
+  {name:'Kum teslimatı',steps:[
+    ['Kepçeyle kumu kaz.',()=>sandTarget,()=>fleet.find(v=>v.d.n==='Kepçe').g.userData.st.carry>=3],
+    ['Kumu kamyona yükle.',taskTruck,()=>trk.load>=3],
+    ['Kamyonu yeşil alana sür ve kumu boşalt.',deliveryTarget,()=>sandDelivered>=2]
+  ]},
+  {name:'Tuğla teslimatı',type:'brick',steps:[
+    ['Forkliftle işaretli tuğla paletini kaldır.',cargoTarget,()=>carrying(forkTargets)],
+    ['Tuğlaları yeşil alana götür.',deliveryTarget,()=>inside(taskItem?.g.position)],
+    ['Tuğla paletini yere indir.',deliveryTarget,()=>atSite(taskItem)]
+  ]},
+  {name:'Çimento sevkiyatı',type:'cement',steps:[
+    ['Forkliftle çimento paletini kamyona yükle.',()=>carrying(forkTargets)?taskTruck():cargoTarget(),()=>taskItem?.s==='truck'],
+    ['Kamyonu yeşil alana sür.',deliveryTarget,()=>inside(trk.g.position)],
+    ['Damperi kaldır ve çimento paletini boşalt.',deliveryTarget,()=>atSite(taskItem)]
+  ]},
+  {name:'Demir taşıma',type:'steel',steps:[
+    ['Pençeli ekskavatörle işaretli demir demetini tut.',cargoTarget,()=>carrying(clawTargets)],
+    ['Demir demetini yeşil alana götür.',deliveryTarget,()=>inside(taskItem?.g.position)],
+    ['Demir demetini yere bırak.',deliveryTarget,()=>atSite(taskItem)]
+  ]},
+  {name:'Kütük taşıma',type:'log',steps:[
+    ['Pençeyle işaretli kütüğü tut.',cargoTarget,()=>carrying(clawTargets)],
+    ['Kütüğü yeşil alana götür.',deliveryTarget,()=>inside(taskItem?.g.position)],
+    ['Kütüğü yere bırak.',deliveryTarget,()=>atSite(taskItem)]
+  ]},
+  {name:'Yol düzeltme',steps:[
+    ['Silindiri okla gösterilen çakıla götür.',()=>rollerTarget,()=>rollerNear(5)],
+    ['Silindirle çakılı düzleştir.',()=>rollerTarget,()=>rollingTime>=1.4],
+    ['Silindiri yeşil alana park et.',deliveryTarget,()=>inside(fleet.find(v=>v.d.n==='Asfalt silindiri').g.position)]
+  ]},
+  {name:'Araç kurtarma',steps:[
+    ['Çekiciyi işaretli araca bağla.',()=>towTarget?.g.position,()=>towTarget&&towVehicle().tow===towTarget],
+    ['Bağladığın aracı yeşil alana çek.',deliveryTarget,()=>towVehicle().tow===towTarget&&inside(towTarget?.g.position)],
+    ['Yeşil alanda kancayı ayır.',deliveryTarget,()=>towVehicle().tow!==towTarget&&inside(towTarget?.g.position)]
+  ]}
 ];
+// Add a recorded MP3 by mapping its exact instruction to a filename without extension.
+const recordedCommands={};
 const praise=['Aferin!','Bravo!','Başardın!','Tebrikler!'];
-let deliveries=0,lastDelivery=-Infinity,taskIndex=0,taskItem=null,sandDelivered=0,voiceTimer;
+let deliveries=0,lastDelivery=-Infinity,taskIndex=0,taskStep=0,taskItem=null,towTarget=null;
+let sandDelivered=0,rollingTime=0,taskOrder=[];
 const taskPoint=new THREE.Vector3();
 function speakTask(text){
   if(!on)return;
-  const index=[...tasks.map(task=>task.text),...praise].indexOf(text);
-  if(index<0)return;
-  taskVoice.pause();
-  vehicleVoice.pause();
-  window.speechSynthesis?.cancel();
-  const file='./audio/tasks/'+taskVoiceFiles[index]+'.mp3';
+  const clips={
+    ...recordedCommands,'Aferin!':'aferin','Bravo!':'bravo','Başardın!':'basardin','Tebrikler!':'tebrikler'
+  };
+  taskVoice.pause();vehicleVoice.pause();window.speechSynthesis?.cancel();
+  if(!clips[text]){taskVoice.removeAttribute('src');readTask(text);return}
+  const file='./audio/tasks/'+clips[text]+'.mp3';
   taskVoice.src=file;
   taskVoice.play().catch(()=>{
     if(on&&taskVoice.getAttribute('src')===file)readTask(text);
   });
 }
-const taskVoiceFiles=['sand','pipes','bricks','aferin','bravo','basardin','tebrikler'];
 function readTask(text){
   if(!window.speechSynthesis)return;
   vehicleVoice.pause();
@@ -792,11 +837,13 @@ function readTask(text){
   if(local)voice.voice=local;
   speechSynthesis.speak(voice);
 }
-function announceTask(){speakTask(tasks[taskIndex].text)}
+function announceTask(){if(taskStep<3)speakTask(tasks[taskIndex].steps[taskStep][0])}
 function inDelivery(x,z){return Math.hypot(x-deliverySite.x,z-deliverySite.z)<=deliverySite.radius}
 function prepareTask(){
   const task=tasks[taskIndex];
   taskItem=null;
+  towTarget=fleet.filter(v=>v.d.n!=='Çekici'&&!inside(v.g.position)).sort((a,b)=>Math.hypot(a.x-px,a.z-pz)-Math.hypot(b.x-px,b.z-pz))[0]??fleet[0];
+  rollingTime=0;
   let best=Infinity,fallback=null;
   if(task.type)for(const item of cargo){
     if((item.kind!==task.type&&item.sub!==task.type)||item.s!=='ground')continue;
@@ -806,19 +853,19 @@ function prepareTask(){
   }
   if(!taskItem&&fallback){
     taskItem=fallback;
-    const x=task.type==='steel'?-8:8,z=-31;
+    const x=task.type==='steel'||task.type==='log'?-8:8,z=-31;
     taskItem.g.position.set(x,groundH(x,z)+taskItem.r,z);
     taskItem.g.rotation.set(0,0,0);
     taskItem.wasCarried=false;taskItem.lastCarrier=null;
   }
-  if(task.point&&groundH(task.point.x,task.point.z)<.5)sandPut(task.point.x,task.point.z,2.5,18);
+  if(taskIndex===0&&groundH(sandTarget.x,sandTarget.z)<.5)sandPut(sandTarget.x,sandTarget.z,2.5,18);
   sandDelivered=0;
 }
 function updateDeliveryGoal(){
-  const stars=deliveries%3||Math.min(deliveries,3);
-  const complete=time-lastDelivery<3;
+  const complete=taskStep===3;
   const goal=$('deliveryGoal');
-  goal.textContent=(complete?'✨ '+praise[(deliveries-1)%praise.length]:'🔊 '+tasks[taskIndex].text)+' '+ '⭐'.repeat(stars)+'☆'.repeat(3-stars);
+  const command=complete?praise[(deliveries-1)%praise.length]:tasks[taskIndex].steps[taskStep][0];
+  goal.textContent=tasks[taskIndex].name+' · '+'⭐'.repeat(taskStep)+'☆'.repeat(3-taskStep)+' — '+command;
   goal.classList.toggle('celebrate',complete);
 }
 function celebrateTask(){
@@ -838,33 +885,49 @@ function celebrateTask(){
   document.body.append(layer);
   setTimeout(()=>layer.remove(),1600);
 }
+function advanceTask(){
+  taskStep++;
+  if(taskStep<3){updateDeliveryGoal();announceTask();return}
+  finishTask();
+}
 function finishTask(){
   deliveries++;lastDelivery=time;
-  taskIndex=(taskIndex+1)%tasks.length;
-  prepareTask();
-  updateDeliveryGoal();
-  celebrateTask();
+  updateDeliveryGoal();celebrateTask();
   speakTask(praise[(deliveries-1)%praise.length]);
-  clearTimeout(voiceTimer);
-  voiceTimer=setTimeout(announceTask,1800);
 }
-function creditDelivery(item){
-  if(item===taskItem&&item.lastCarrier===tasks[taskIndex].carrier&&inDelivery(item.g.position.x,item.g.position.z))finishTask();
+function nextTask(){
+  if(!taskOrder.length){
+    taskOrder=tasks.map((_,i)=>i).filter(i=>i!==taskIndex);
+    for(let i=taskOrder.length-1;i>0;i--){
+      const j=Math.floor(Math.random()*(i+1));
+      [taskOrder[i],taskOrder[j]]=[taskOrder[j],taskOrder[i]];
+    }
+    taskOrder.push(taskIndex);
+  }
+  taskIndex=taskOrder.shift();
+  taskStep=0;prepareTask();updateDeliveryGoal();announceTask();
+}
+function rollerNear(radius){
+  const roller=fleet.find(v=>v.d.n==='Asfalt silindiri');
+  return Math.hypot(roller.x-rollerTarget.x,roller.z-rollerTarget.z)<radius;
+}
+function progressTask(dt){
+  if($('st').classList.contains('on'))return;
+  if(taskStep===3){if(time-lastDelivery>=2.6)nextTask();return}
+  if(taskIndex===5&&taskStep===1&&cur.n==='Asfalt silindiri'&&rollerNear(5)&&sp>.5&&!me.userData.st.flag.rollPaused)rollingTime+=dt;
+  const step=tasks[taskIndex].steps[taskStep];
+  if(step[2]())advanceTask();
 }
 function creditSand(x,z,amount){
-  if(taskIndex!==0||!inDelivery(x,z))return;
-  sandDelivered+=amount;
-  if(sandDelivered>=3)finishTask();
+  if(taskIndex===0&&taskStep===2&&(inDelivery(x,z)||inDelivery(trk.x,trk.z)))sandDelivered+=amount;
 }
 function drawTaskArrow(){
   const arrow=$('taskArrow');
   if($('st').classList.contains('on')){arrow.hidden=true;return}
-  const task=tasks[taskIndex];
-  const target=taskItem?.g.position||task.point;
-  const destination=taskItem?.s==='carried'||taskItem?.s==='truck'||(taskIndex===0&&(fleet.some(v=>v.g.userData.st.carry>0)||trk.load>0));
-  if(!target){prepareTask();arrow.hidden=true;return}
-  const x=destination?deliverySite.x:target.x,z=destination?deliverySite.z:target.z;
-  const elevation=destination||!taskItem?groundH(x,z):target.y;
+  if(taskStep===3){arrow.hidden=true;return}
+  const target=tasks[taskIndex].steps[taskStep][1]();
+  if(!target){if(!taskItem&&tasks[taskIndex].type)prepareTask();arrow.hidden=true;return}
+  const {x,z}=target,elevation=target.y??groundH(x,z);
   taskPoint.set(x,elevation+1.3,z).project(cam);
   const facing=taskPoint.z>1?-1:1;
   const sx=(taskPoint.x*facing*.5+.5)*innerWidth,sy=(.5-taskPoint.y*facing*.5)*innerHeight;
@@ -876,7 +939,7 @@ function drawTaskArrow(){
   arrow.style.transform='translate(-50%,-50%) rotate('+rotation+'rad)';
   arrow.hidden=false;
 }
-$('deliveryGoal').onclick=()=>{clearTimeout(voiceTimer);announceTask()};
+$('deliveryGoal').onclick=announceTask;
 updateDeliveryGoal();
 function inBed(x,z){const h=trk.g.rotation.y,dx=x-trk.g.position.x,dz=z-trk.g.position.z,f=dx*Math.sin(h)+dz*Math.cos(h),l=dx*Math.cos(h)-dz*Math.sin(h);return f>-2.4&&f<.7&&Math.abs(l)<1.1}
 function loadOnTruck(it){const D=trk.g.userData.st.pv.dmp;if(!D)return false;const c=trk.cargo,cap=it.kind==='pallet'?2:it.kind==='steel'?1:3;if(c.some(q=>q.kind!=it.kind)||c.length>=cap)return false;const n=c.length;let sx,sy,sz;
@@ -971,7 +1034,7 @@ else if(it.s==='ground'&&it.kind!=='pallet'){
   if(it.g.position.y>floor+.015){it.s='falling';it.vy=0;it.hx=it.hz=0}
   else it.g.position.y=floor;
 }
-else if(it.s=='falling'){it.vy-=9*dt;const p=it.g.position;p.x+=it.hx*dt;p.z+=it.hz*dt;it.hx*=.96;it.hz*=.96;p.y+=it.vy*dt;const gy=cargoGroundHeight(it);if(p.y<=gy){p.y=gy;it.s='ground';if(it.wasCarried)creditDelivery(it)}}}
+else if(it.s=='falling'){it.vy-=9*dt;const p=it.g.position;p.x+=it.hx*dt;p.z+=it.hz*dt;it.hx*=.96;it.hz*=.96;p.y+=it.vy*dt;const gy=cargoGroundHeight(it);if(p.y<=gy){p.y=gy;it.s='ground';}}}
 const D=trk.g.userData.st.pv.dmp,ang=D?D.ang:0;
 for(const it of trk.cargo.slice()){if(ang>.3){it.vx-=(6*Math.sin(ang)-.8)*dt;it.sx+=it.vx*dt;it.g.position.x=it.sx;
  if(it.sx<-.2){trk.g.updateMatrixWorld(true);const w=new V3();it.g.getWorldPosition(w);D.p.remove(it.g);scene.add(it.g);it.g.position.copy(w);const h=trk.g.rotation.y;it.g.rotation.set(0,h+(it.kind!=='pallet'?Math.PI/2:0),0);it.s='falling';it.vy=0;it.hx=-Math.sin(h)*2.2;it.hz=-Math.cos(h)*2.2;trk.cargo.splice(trk.cargo.indexOf(it),1)}}else it.vx=0}}
@@ -1035,7 +1098,7 @@ function stepExcavator(v,dt){
     const toTruck=overTruck(tip.x,tip.z)&&tip.y>trk.y+1.4;
     const loaded=toTruck?Math.min(TCAP-trk.load,amount):0;
     trk.load+=loaded;
-    if(amount>loaded){sandPut(tip.x,tip.z,1.35,amount-loaded);creditSand(tip.x,tip.z,amount-loaded)}
+    if(amount>loaded){sandPut(tip.x,tip.z,1.35,amount-loaded)}
   }
   if(t===last[0])st.ld=null;
 }
@@ -1183,7 +1246,7 @@ $('hn').onclick=horn;
 $('snd').onclick=()=>{on=!on;if(effects)effects.master.gain.setTargetAtTime(on?1:0,ac.currentTime,.02);$('snd').setAttribute('aria-pressed',String(on));if(!on){taskVoice.pause();vehicleVoice.pause();effects?.horn?.source.stop();if(effects)effects.horn=null;window.speechSynthesis?.cancel()}};
 switchTo(VB.findIndex(d=>d.n=='Kepçe'),true);
 // ---- döngü
-function tick(){requestAnimationFrame(tick);const dt=Math.min(Math.max(clock.getDelta(),.001),.05);time+=dt;if(time-dt-lastDelivery<3&&time-lastDelivery>=3)updateDeliveryGoal();const F=fleet[ci],k=cur.z||1,rv=F.r,previousHeading=hd;let want=0,sA=null,yaw=0;
+function tick(){requestAnimationFrame(tick);const dt=Math.min(Math.max(clock.getDelta(),.001),.05);time+=dt;const F=fleet[ci],k=cur.z||1,rv=F.r,previousHeading=hd;let want=0,sA=null,yaw=0;
 if(touch?.reverse){
   const angle=groundDirection(touch.x,touch.y);
   if(angle!==null){sA=angle+Math.PI;want=-4}
@@ -1232,7 +1295,7 @@ const towing=fleet.find(v=>v.tow);
 if(towing)drawTow(towing);
 fleet.forEach(v=>{stepSt(v.g,dt);vehStep(v,dt)});cargoStep(dt);trkStep(dt);relaxStep();dustStep(dt);grainStep(dt);if(Math.abs(sp)>3&&fr%3==0)dust(px-fx*2.2,groundH(px,pz)+.25,pz-fz*2.2,1,.8);updateEngine(F,Math.min(Math.abs(sp),8));updateReverseWarning(F,want<0||sp<-.15);
 let n=0;for(const q of dirty){if(n++<14){updChunk(chunks[q]);dirty.delete(q)}}
-const cd=13+3*k,dp=new THREE.Vector3(px,12+3*k+y*.8,pz+cd);cam.position.lerp(dp,Math.min(1,dt*6));const ex=cam.position.clone().sub(dp);if(ex.length()>3)cam.position.copy(dp).add(ex.setLength(3));cam.lookAt(px,y*.8,pz);sun.position.set(px+30,60,pz+20);sun.target.position.set(px,0,pz);cam.updateMatrixWorld();drawTaskArrow();R.render(scene,cam)}
+const cd=13+3*k,dp=new THREE.Vector3(px,12+3*k+y*.8,pz+cd);cam.position.lerp(dp,Math.min(1,dt*6));const ex=cam.position.clone().sub(dp);if(ex.length()>3)cam.position.copy(dp).add(ex.setLength(3));cam.lookAt(px,y*.8,pz);sun.position.set(px+30,60,pz+20);sun.target.position.set(px,0,pz);cam.updateMatrixWorld();progressTask(dt);drawTaskArrow();R.render(scene,cam)}
 tick();
 
 </script></body></html>
