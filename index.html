@@ -56,7 +56,6 @@ canvas{display:block;width:100%;height:100%}
 #bar .v{background:transparent;border:2px solid transparent;box-shadow:none;color:#102347;transform:none}
 #bar .v.on{background:#fff0b9;border-color:#ec9c12;outline:none;box-shadow:0 3px 6px #ce850440}
 #bar .v small{font-weight:900}
-.vehicle-art{display:block;width:100%;aspect-ratio:176/142;background:url('./vehicle-icons.webp') 0 center/500% 100% no-repeat;mix-blend-mode:multiply;pointer-events:none}
 #acts .a{background:#fff3cd;border-color:#ebad27;color:#102347;overflow:hidden}
 #acts .a:active,#acts .a.on{background:#ffe282}
 .action-art{display:block;width:min(100%,130px);aspect-ratio:176/118;background:url('./action-icons.webp') 0 0/400% 300% no-repeat;mix-blend-mode:multiply;pointer-events:none}
@@ -86,7 +85,6 @@ body{--task-row:calc(100px + env(safe-area-inset-top));--task-icon-size:clamp(43
 #taskTitle{font-size:clamp(13px,3.7vw,21px);line-height:1.08}
 #taskCommand{margin:1px 0 0;font-size:clamp(11px,3.15vw,15px);line-height:1.12}
 #st{z-index:20;background:#223c56;overflow:hidden}
-#st::before{content:"";position:absolute;inset:-22px;background:url('./ui/opening.webp') center/cover no-repeat;filter:blur(19px) brightness(.58);z-index:-1}
 #openingFrame{position:relative;width:min(100vw,55.81dvh);aspect-ratio:1143/2048;overflow:hidden}
 #openingArt{display:block;width:100%;height:100%;object-fit:contain}
 #play{position:absolute;left:25%;top:74.5%;width:50%;height:12%;min-width:0;min-height:0;padding:0;margin:0;border:0;box-shadow:none;background:transparent;color:transparent;border-radius:20%}
@@ -97,15 +95,25 @@ body{--task-row:calc(100px + env(safe-area-inset-top));--task-icon-size:clamp(43
 #loadProgress{width:100%;height:clamp(8px,1.7dvh,17px);overflow:hidden;border:0;border-radius:999px;background:#334968;appearance:none}
 #loadProgress::-webkit-progress-bar{background:#334968;border-radius:999px}#loadProgress::-webkit-progress-value{background:linear-gradient(#ffed71,#ffac24);border-radius:999px;transition:width .22s ease}
 #loadProgress::-moz-progress-bar{background:#ffc23e;border-radius:999px}#retryLoad{justify-self:center;border:0;border-radius:9px;padding:4px 9px;background:#ffce33;color:#142c4b;font:inherit}
+#openingFrame{width:100%;height:100%;aspect-ratio:auto;background:linear-gradient(#36c9e6 0 50%,#f0b96a 80%)}
+#openingArt{position:absolute;inset:0;object-fit:cover;object-position:center 70%}
+#st #openingTitle{position:absolute;top:clamp(28px,8vh,100px);left:50%;transform:translateX(-50%);margin:0;text-align:center;line-height:.97;font-size:clamp(43px,10vw,104px);font-weight:1000;font-family:system-ui,sans-serif;letter-spacing:-.055em;color:#ffd34c;text-shadow:0 .08em 0 #b76117,0 .15em 0 #173a59,0 .22em .24em #15304988;-webkit-text-stroke:.015em #fff1a3;paint-order:stroke fill}
+#st #openingTitle span{display:block}
+#play{left:50%;top:auto;bottom:clamp(32px,8vh,88px);transform:translateX(-50%);width:min(286px,64vw);height:auto;min-height:64px;padding:10px 16px;color:#123e61;font-size:clamp(30px,6vw,50px);font-weight:950;letter-spacing:-.045em;border:3px solid #ffffbe;border-radius:22px;background:linear-gradient(#fff782,#ffd43b 58%,#ffa626);box-shadow:0 6px 0 #a65522,0 12px 24px #7b391262}
+#play:active{transform:translate(-50%,3px);box-shadow:0 3px 0 #a65522}#play:disabled{visibility:hidden}
+#gameLoader{left:50%;top:auto;bottom:clamp(32px,8vh,88px);transform:translateX(-50%);width:min(320px,76vw);min-height:70px}
+#openingFrame.art-unavailable #play{background:#ffce33}
+#bar .vehicle-art{display:block;width:100%;aspect-ratio:288/204;height:auto;object-fit:contain;pointer-events:none}
+@media (max-height:500px) and (orientation:landscape){#st #openingTitle{top:16px;font-size:49px}#st #openingTitle span{display:inline}#st #openingTitle span+span::before{content:" "}#play,#gameLoader{bottom:25px}}
 </style></head><body>
 <div id="bar" role="group" aria-label="Araç seçimi"></div><button class="b" id="snd" aria-label="Oyun sesi" aria-pressed="true"><svg viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="speakerGold" x2="0" y2="100%"><stop stop-color="#fff59a"/><stop offset=".55" stop-color="#ffcd36"/><stop offset="1" stop-color="#f38318"/></linearGradient></defs><path d="M5 18h9l12-9a2 2 0 0 1 3 2v26a2 2 0 0 1-3 2l-12-9H5a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2Z" fill="url(#speakerGold)" stroke="#a65218" stroke-width="2.5"/><path d="M7 21h7l11-8" fill="none" stroke="#fff8bd" stroke-width="2" stroke-linecap="round"/><path class="sound-waves" d="M34 17q7 7 0 14m5-20q12 13 0 26" fill="none" stroke="#cb681b" stroke-width="3.2" stroke-linecap="round"/></svg></button><button id="deliveryGoal" type="button" aria-label="Görevi göster ve tekrar dinle"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="8" y="7" width="32" height="37" rx="6" fill="#ec9723" stroke="#834114" stroke-width="2"/><rect x="12" y="11" width="24" height="28" rx="3" fill="#fff2b9"/><rect x="17" y="4" width="14" height="10" rx="4" fill="#ffd74a" stroke="#9f5b19" stroke-width="2"/><path d="m16 23 3 3 5-6m-8 13 3 3 5-6m4-6h5m-5 10h5" fill="none" stroke="#287155" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="taskBadge"></span></button><section id="taskCard" aria-live="polite" hidden><div id="taskStars"></div><strong id="taskTitle"></strong><p id="taskCommand"></p></section><div id="taskArrow" aria-hidden="true" hidden></div><div id="towHint" role="status"></div><div id="acts" role="group" aria-label="Araç işlevleri"></div><button class="b" id="hn" aria-label="Korna"></button>
 <div class="ov on" id="st">
   <div id="openingFrame">
-    <img id="openingArt" src="./ui/opening.webp" alt="Yardımcı Arabalar">
+    <img id="openingArt" src="./ui/opening-original.webp" alt=""><h1 id="openingTitle"><span>Yardımcı</span><span>Arabalar</span></h1>
     <button id="play" type="button" disabled aria-label="Oyna"><span>Oyna</span></button>
     <div id="gameLoader" role="status">
       <div id="loadLabel">Oyun yükleniyor…</div>
-      <progress id="loadProgress" max="8" value="0" aria-label="Oyun yükleme ilerlemesi"></progress>
+      <progress id="loadProgress" max="12" value="0" aria-label="Oyun yükleme ilerlemesi"></progress>
       <button id="retryLoad" type="button" hidden>Tekrar dene</button>
     </div>
   </div>
@@ -1349,14 +1357,16 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)releaseDriv
 
 // ---- arayüz
 function buildVehiclePicker(){
+  const previews=['kamyon','kepce','penceli','forklift','cekici'];
   VB.forEach((vehicle,index)=>{
     const button=document.createElement('button'),label=document.createElement('small');
-    const icon=document.createElement('span');
+    const icon=document.createElement('img');
     button.type='button';button.className='v';
     label.textContent=vehicle.n;
     button.setAttribute('aria-label',label.textContent);
     icon.className='vehicle-art';icon.setAttribute('aria-hidden','true');
-    icon.style.backgroundPositionX=(100*index/(VB.length-1))+'%';
+    icon.alt='';icon.draggable=false;
+    icon.src='./ui/vehicles/'+previews[index]+'.webp';
     button.append(icon,label);
     button.onclick=()=>{
       switchTo(index);
@@ -1437,7 +1447,8 @@ const loadImage=source=>new Promise((resolve,reject)=>{
 const opening=$('openingArt');
 const loadingJobs=[
   opening.decode().catch(()=>{$('openingFrame').classList.add('art-unavailable')}),
-  ...['vehicle-icons.webp','action-icons.webp','ui/task-arrow.png','ui/horn.png'].map(loadImage),
+  ...Array.from(document.querySelectorAll('#bar img'),img=>img.decode()),
+  ...['action-icons.webp','ui/task-arrow.png','ui/horn.png'].map(loadImage),
   ...['audio/tasks/komut-01.mp3','audio/effects/excavator.mp3?v=3'].map(source=>
     new Promise((resolve,reject)=>{
       const controller=new AbortController();
