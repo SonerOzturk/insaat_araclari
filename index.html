@@ -62,6 +62,15 @@ canvas{display:block;width:100%;height:100%}
 #deliveryGoal.celebrate{background:#ffe16b;animation:delivery-pop .45s ease-out}
 @keyframes delivery-pop{30%{transform:scale(1.13)}}
 @media(prefers-reduced-motion:reduce){#deliveryGoal.celebrate{animation:none}}
+#bar{background:#fbfbfb;border-radius:16px;gap:2px;padding:4px}
+#bar .v{background:transparent;border:2px solid transparent;box-shadow:none;color:#102347;transform:none}
+#bar .v.on{background:#fff0b9;border-color:#ec9c12;outline:none;box-shadow:0 3px 6px #ce850440}
+#bar .v small{font-weight:900}
+.vehicle-art{display:block;width:100%;aspect-ratio:176/142;background:url('./vehicle-icons.webp') 0 center/600% 100% no-repeat;mix-blend-mode:multiply;pointer-events:none}
+.start-vehicle.vehicle-art{width:clamp(70px,19vw,153px);aspect-ratio:176/142;box-shadow:none;border-radius:16%}
+#acts .a{background:#fff3cd;border-color:#ebad27;color:#102347;overflow:hidden}
+#acts .a:active,#acts .a.on{background:#ffe282}
+.action-art{display:block;width:min(100%,130px);aspect-ratio:176/118;background:url('./action-icons.webp') 0 0/400% 300% no-repeat;mix-blend-mode:multiply;pointer-events:none}
 </style></head><body>
 <div id="bar" role="group" aria-label="Araç seçimi"></div><button class="b" id="snd" aria-label="Ses" aria-pressed="true">🔊</button><div id="deliveryGoal" role="status">📦 ⭐ ⭐ ⭐</div><div id="towHint" role="status"></div><div id="acts" role="group" aria-label="Araç işlevleri"></div><button class="b" id="hn" aria-label="Korna"></button>
 <div class="ov on" id="st"><div id="startVehicles" aria-hidden="true"></div><button id="play">Oyna</button></div>
@@ -514,7 +523,7 @@ function addReverseLights(model,name){
 }
 const fleet=VB.map((d,i)=>{const g=makeVeh(d),reverseLights=addReverseLights(g,d.n);g.rotation.order='YXZ';const x=(i-(VB.length-1)/2)*6,z=-16;g.position.set(x,0,z);scene.add(g);return{d,g,reverseLights,x,z,hd:0,y:0,tilt:0,susp:0,sp:0,load:0,cargo:[],hold:null,tow:null,towedBy:null,r:1.2+.6*(d.z||1)}});
 const TI=VB.findIndex(d=>d.n=='Kamyon'),trk=fleet[TI],TCAP=150,CB=26,bucketTip=new THREE.Vector3();
-const BT={'Kamyon':['tip'],'Kepçe':['dig','dump'],'Pençeli':['aup','adn','claw'],'Forklift':['fup','fdn'],'Çekici':['plat','tow']};
+const BT={'Kamyon':['tip'],'Kepçe':['dig','dump'],'Pençeli':['aup','adn','claw'],'Forklift':['fup','fdn'],'Çekici':['plat','tow'],'Asfalt silindiri':['roll']};
 const up='<path fill="#16834b" d="M52 5l11 13h-7v18h-8V18h-7z"/>';
 const down='<path fill="#1968ba" d="M48 10h8v18h7L52 42 41 28h7z"/>';
 const scoop='<path fill="#ffca42" d="M8 24l16 5 13-10 2 16-8 9H18L8 34z"/>';
@@ -542,7 +551,8 @@ function actionIcon(id){
 }
 const TG={tip:['dmp',.95],plat:['plat',.5]},HOLD={fup:1,fdn:1,aup:1,adn:1};
 function act(id){const st=me.userData.st,P=st.pv,F=st.flag,v=fleet[ci];
-if(TG[id]){const q=P[TG[id][0]];if(q)q.tgt=q.tgt?0:TG[id][1]}
+if(id==='roll')F.rollPaused=!F.rollPaused;
+else if(TG[id]){const q=P[TG[id][0]];if(q)q.tgt=q.tgt?0:TG[id][1]}
 else if(id=='dig'){if(!st.ld&&st.carry<1)st.ld={m:'dig',t:0}}
 else if(id=='dump'){if(!st.ld&&st.carry>0)st.ld={m:'dump',t:0}}
 else if(id==='claw'&&P.bkt){
@@ -554,8 +564,34 @@ else if(id==='claw'&&P.bkt){
   }
 }
 else if(id=='tow')towToggle(v)}
-function refresh(){const st=me.userData.st,P=st.pv,v=fleet[ci];document.querySelectorAll('#acts .a').forEach(b=>{const id=b.dataset.id,t=TG[id];b.classList.toggle('on',t?!!(P[t[0]]&&P[t[0]].tgt):id=='claw'?!!(P.bkt&&P.bkt.tgt>.3):id=='tow'?!!v.tow:!!st.flag[id])})}
-function buildActs(){const c=$('acts');c.innerHTML='';(BT[cur.n]||[]).forEach(id=>{const b=document.createElement('button');b.className='a';b.dataset.id=id;b.type='button';b.setAttribute('aria-label',actionLabels[id]);b.innerHTML=actionIcon(id)+'<span>'+actionLabels[id]+'</span>';
+const actionTiles={
+  tip:[0,'Damperi Kaldır',1,'Damperi İndir'],dig:[2,'Kaz'],dump:[3,'Boşalt'],
+  claw:[4,'Tut',5,'Bırak'],roll:[6,'Sıkıştır',7,'Durdur'],
+  fup:[8,'Çatalları Kaldır'],fdn:[9,'Çatalları İndir'],
+  tow:[10,'Arabayı Bağla',11,'Arabayı Ayır']
+};
+function refresh(){
+  const st=me.userData.st,pivots=st.pv,vehicle=fleet[ci];
+  document.querySelectorAll('#acts .a').forEach(button=>{
+    const id=button.dataset.id, toggle=TG[id];
+    const active=toggle?Boolean(pivots[toggle[0]]?.tgt):
+      id==='claw'?Boolean(vehicle.hold):id==='tow'?Boolean(vehicle.tow):
+      id==='roll'?!st.flag.rollPaused:Boolean(st.flag[id]);
+    button.classList.toggle('on',active);
+    const tile=actionTiles[id];
+    const variant=active&&tile?.length===4?2:0;
+    if(button.dataset.variant===String(variant))return;
+    button.dataset.variant=String(variant);
+    const label=tile?tile[variant+1]:actionLabels[id];
+    button.setAttribute('aria-label',label);
+    const index=tile?.[variant];
+    const art=tile?'<span class="action-art" aria-hidden="true" style="background-position:'+
+      (index%4*100/3)+'% '+(Math.floor(index/4)*50)+'%"></span>':actionIcon(id);
+    button.innerHTML=art+'<span>'+label+'</span>';
+  });
+}
+function buildActs(){const c=$('acts');c.innerHTML='';(BT[cur.n]||[]).forEach(id=>{
+  const b=document.createElement('button');b.className='a';b.dataset.id=id;b.type='button';
 if(HOLD[id]){
   const state=me.userData.st;
   const set=f=>{state.flag[id]=f;b.classList.toggle('on',f)};
@@ -895,7 +931,7 @@ if(n==='Pençeli'){
 if(n==='Kepçe'&&st.ld)stepExcavator(v,dt);
 if(st.cm){st.cm.visible=st.carry>.5;st.cm.scale.set(.25,.06+.22*st.carry/CB,.37)}
 if(n=='Bulldozer'&&P.blade&&P.blade.tgt<.1&&v.sp>1){const rx=Math.cos(v.hd),rz=-Math.sin(v.hd);for(let l=-1.2;l<=1.21;l+=1.2){const x0=v.x+fx*3+rx*l,z0=v.z+fz*3+rz*l,hh=Math.max(0,groundH(x0,z0)),got=sandTake(x0,z0,1.4,Math.min(2,v.sp*dt*hh*1.4),0);if(got>0){sandPut(x0+fx*1.8,z0+fz*1.8,1.4,got);if(fr%2==0)dust(x0,.4,z0,1,.8)}}}
-if(n=='Asfalt silindiri'&&v.sp>.5){[-1.5,0,1.5].forEach(o=>sandFlat(v.x+fx*o,v.z+fz*o,2,dt*3))}}
+if(n==='Asfalt silindiri'&&!F.rollPaused&&v.sp>.5){[-1.5,0,1.5].forEach(o=>sandFlat(v.x+fx*o,v.z+fz*o,2,dt*3))}}
 function trkStep(dt){const st=trk.g.userData.st,q=st.pv.dmp;
 if(q&&q.ang>.6&&trk.load>0){const d=Math.min(trk.load,28*dt),h=trk.g.rotation.y,tx=trk.g.position.x,tz=trk.g.position.z;trk.load-=d;grains(tx-Math.sin(h)*2.5,groundH(tx,tz)+1.1,tz-Math.cos(h)*2.5,3,-Math.sin(h)*1.8,-Math.cos(h)*1.8);dust(tx-Math.sin(h)*3.9,.6,tz-Math.cos(h)*3.9,1,1);sandPut(tx-Math.sin(h)*3.9,tz-Math.cos(h)*3.9,1.6,d)}
 if(st.bed){const s=trk.load/TCAP;st.bed.visible=s>.01;st.bed.scale.set(1.4,.05+1.05*s,.8);st.bed.position.set(1.55,.1,0)}}
@@ -957,59 +993,21 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)releaseDriv
 
 // ---- arayüz
 function buildVehiclePicker(){
-  const studio=new THREE.Scene(),camera=new THREE.OrthographicCamera(-1,1,1,-1,.1,100);
-  const iconBackgrounds=['#d8edff','#fff0b9','#d6f5ea','#ffe6c8','#f2e2ff','#ffdcd7'];
-  studio.add(new THREE.HemisphereLight('#fff','#a3a9ad',1.1));
-  const key=new THREE.DirectionalLight('#fff3df',1.2);
-  key.position.set(4,7,5);studio.add(key);
-  const corner=new V3(),center=new V3(),view=new V3(1.55,.68,1.1).normalize();
-  const pixelRatio=R.getPixelRatio();
-  R.setPixelRatio(1);
-  R.setSize(192,152,false);
-  try {
-    fleet.forEach(({d,g,x,z},i)=>{
-      const button=document.createElement('button'),label=document.createElement('small');
-      button.className='v';
-      label.textContent=d.n==='Asfalt silindiri'?'Silindir':d.n;
-      button.setAttribute('aria-label',d.n);
-      studio.add(g);g.position.set(0,0,0);
-      try {
-        const bounds=new THREE.Box3().setFromObject(g);
-        bounds.getCenter(center);
-        camera.position.copy(center).addScaledVector(view,20);
-        camera.lookAt(center);
-        camera.updateMatrixWorld();
-        let minX=Infinity,maxX=-Infinity,minY=Infinity,maxY=-Infinity;
-        for(const x of [bounds.min.x,bounds.max.x])
-          for(const y of [bounds.min.y,bounds.max.y])
-            for(const z of [bounds.min.z,bounds.max.z]){
-              corner.set(x,y,z).applyMatrix4(camera.matrixWorldInverse);
-              minX=Math.min(minX,corner.x);maxX=Math.max(maxX,corner.x);
-              minY=Math.min(minY,corner.y);maxY=Math.max(maxY,corner.y);
-            }
-        const aspect=192/152,halfH=.53*Math.max(maxY-minY,(maxX-minX)/aspect);
-        const midX=(minX+maxX)/2,midY=(minY+maxY)/2;
-        camera.left=midX-halfH*aspect;camera.right=midX+halfH*aspect;
-        camera.bottom=midY-halfH;camera.top=midY+halfH;
-        camera.updateProjectionMatrix();
-        studio.background=new THREE.Color(iconBackgrounds[i]);
-        R.render(studio,camera);
-        const image=new Image(192,152);
-        image.alt='';image.draggable=false;image.src=R.domElement.toDataURL();
-        button.append(image);
-        const startIcon=image.cloneNode();
-        startIcon.className='start-vehicle';
-        $('startVehicles').append(startIcon);
-      } finally {
-        scene.add(g);g.position.set(x,0,z);
-      }
-      button.append(label);
-      button.onclick=()=>switchTo(i);
-      $('bar').append(button);
-    });
-  } finally {
-    R.setPixelRatio(pixelRatio);rs();
-  }
+  VB.forEach((vehicle,index)=>{
+    const button=document.createElement('button'),label=document.createElement('small');
+    const icon=document.createElement('span');
+    button.type='button';button.className='v';
+    label.textContent=vehicle.n==='Asfalt silindiri'?'Silindir':vehicle.n;
+    button.setAttribute('aria-label',label.textContent);
+    icon.className='vehicle-art';icon.setAttribute('aria-hidden','true');
+    icon.style.backgroundPositionX=(100*index/(VB.length-1))+'%';
+    button.append(icon,label);
+    button.onclick=()=>switchTo(index);
+    $('bar').append(button);
+    const startIcon=icon.cloneNode();
+    startIcon.classList.add('start-vehicle');
+    $('startVehicles').append(startIcon);
+  });
 }
 buildVehiclePicker();
 $('play').onclick=()=>{const Audio=window.AudioContext||window.webkitAudioContext;if(Audio){ac=new Audio();engine()}$('st').classList.remove('on')};
