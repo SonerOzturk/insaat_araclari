@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>İnşaat Araçları</title>
+<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Yardımcı Arabalar</title>
 <meta name="application-name" content="İnşaat Araçları">
 <meta name="apple-mobile-web-app-title" content="İnşaat Araçları">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -31,7 +31,7 @@ canvas{display:block;width:100%;height:100%}
 #bar{position:absolute;left:8px;right:8px;top:calc(8px + env(safe-area-inset-top));display:flex;gap:6px;overflow-x:auto;padding:4px;touch-action:pan-x;-webkit-overflow-scrolling:touch}#bar::-webkit-scrollbar{display:none}.v{flex:0 0 auto;border:0;border-radius:16px;background:#fff;box-shadow:0 3px 0 #0003;padding:5px 9px;font-size:22px;min-width:62px;cursor:pointer}.v small{display:block;font-size:11px;font-weight:700;margin-top:1px}.v.on{background:#ffd23f;transform:translateY(2px)}#snd{top:calc(92px + env(safe-area-inset-top));width:56px;height:56px;font-size:26px}#acts{position:absolute;left:12px;right:136px;bottom:calc(20px + env(safe-area-inset-bottom));display:flex;gap:10px;flex-wrap:wrap;pointer-events:none}.a{pointer-events:auto;border:0;border-radius:24px;background:#fff;box-shadow:0 4px 0 #0003;padding:8px 16px;font-size:18px;font-weight:700;display:flex;flex-direction:column;align-items:center;min-width:80px;cursor:pointer;touch-action:manipulation}.a b{font-size:30px}.a.on{background:#ffd23f}.a:active{transform:scale(.93)}#st{padding-inline:20px;gap:16px;background:linear-gradient(#bfe9ff 0 58%,#f5d79a 58%)}#st h1{margin:0;font-size:clamp(32px,8vw,62px);color:#253246}#st p{max-width:32rem;margin:0;color:#253246;font-size:clamp(15px,3vw,19px);line-height:1.5}#play{background:#ffcc3d;color:#253246;box-shadow:0 6px 0 #bb801c;font-size:clamp(25px,6vw,38px);padding:.4em 1.4em;cursor:pointer}.v.on{outline:2px solid #754614;outline-offset:-2px}.b:focus-visible,.v:focus-visible,.a:focus-visible,#play:focus-visible{outline:3px solid #183c70;outline-offset:-3px}
 @media(max-width:520px){#hn{width:68px;height:68px;font-size:32px;right:10px}#acts{right:88px;gap:6px}.a{min-width:60px;padding:6px 9px;font-size:14px}.a b{font-size:23px}}
 #towHint{position:absolute;bottom:calc(126px + env(safe-area-inset-bottom));left:12px;max-width:calc(100% - 24px);padding:6px 10px;border-radius:8px;background:#fff;color:#253246;font-weight:700;pointer-events:none}#towHint:empty{display:none}
-#bar{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;overflow:visible;max-width:660px;margin-inline:auto;touch-action:manipulation}
+#bar{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;overflow:visible;max-width:660px;margin-inline:auto;touch-action:manipulation}
 #bar .v{min-width:0;padding:2px 2px 5px}.v img{display:block;width:100%;height:auto;aspect-ratio:192/152;max-height:72px;object-fit:contain;border-radius:10px;pointer-events:none;-webkit-user-drag:none}
 .v small{font-size:clamp(8px,2.3vw,12px);line-height:1.15}
 #snd{top:calc(92px + env(safe-area-inset-top))}
@@ -47,17 +47,7 @@ canvas{display:block;width:100%;height:100%}
 #hn .tool-icon{width:72%;height:72%}
 @media(max-width:520px){#acts{width:calc(100% - 97px);gap:5px}#acts .a{min-height:72px}#acts .a .tool-icon{height:46px}}
 #st{isolation:isolate;overflow:hidden;background:linear-gradient(#bfe9ff 0 57%,#f5d79a 57%);padding:0}
-#startVehicles{position:absolute;inset:0;pointer-events:none;z-index:-1}
-.start-vehicle{position:absolute;width:clamp(70px,19vw,153px);height:auto;aspect-ratio:192/152;border-radius:24%;box-shadow:0 5px 0 #26334224;animation:float-vehicle 2.8s ease-in-out infinite alternate}
-.start-vehicle:nth-child(1){left:8%;top:19%;animation-delay:-.5s}
-.start-vehicle:nth-child(2){left:40%;top:13%;animation-delay:-1.7s}
-.start-vehicle:nth-child(3){right:8%;top:22%;animation-delay:-2.4s}
-.start-vehicle:nth-child(4){left:8%;bottom:22%;animation-delay:-1.9s}
-.start-vehicle:nth-child(5){left:40%;bottom:13%;animation-delay:-.9s}
-.start-vehicle:nth-child(6){right:8%;bottom:19%;animation-delay:-2.6s}
 #play{min-width:clamp(145px,35vw,250px);min-height:76px;box-shadow:0 7px 0 #b77916,0 14px 23px #6b4c302b}
-@keyframes float-vehicle{from{transform:translateY(-10px)}to{transform:translateY(10px)}}
-@media(prefers-reduced-motion:reduce){.start-vehicle{animation:none}}
 #deliveryGoal{position:absolute;left:12px;top:calc(104px + env(safe-area-inset-top));padding:8px 11px;border:2px solid #fff;border-radius:14px;background:#fff8df;color:#233746;font-weight:800;pointer-events:none;font-size:clamp(13px,3.5vw,18px);box-shadow:0 3px 0 #75552155}
 #deliveryGoal.celebrate{background:#ffe16b;animation:delivery-pop .45s ease-out}
 @keyframes delivery-pop{30%{transform:scale(1.13)}}
@@ -66,8 +56,7 @@ canvas{display:block;width:100%;height:100%}
 #bar .v{background:transparent;border:2px solid transparent;box-shadow:none;color:#102347;transform:none}
 #bar .v.on{background:#fff0b9;border-color:#ec9c12;outline:none;box-shadow:0 3px 6px #ce850440}
 #bar .v small{font-weight:900}
-.vehicle-art{display:block;width:100%;aspect-ratio:176/142;background:url('./vehicle-icons.webp') 0 center/600% 100% no-repeat;mix-blend-mode:multiply;pointer-events:none}
-.start-vehicle.vehicle-art{width:clamp(70px,19vw,153px);aspect-ratio:176/142;box-shadow:none;border-radius:16%}
+.vehicle-art{display:block;width:100%;aspect-ratio:176/142;background:url('./vehicle-icons.webp') 0 center/500% 100% no-repeat;mix-blend-mode:multiply;pointer-events:none}
 #acts .a{background:#fff3cd;border-color:#ebad27;color:#102347;overflow:hidden}
 #acts .a:active,#acts .a.on{background:#ffe282}
 .action-art{display:block;width:min(100%,130px);aspect-ratio:176/118;background:url('./action-icons.webp') 0 0/400% 300% no-repeat;mix-blend-mode:multiply;pointer-events:none}
@@ -81,10 +70,6 @@ canvas{display:block;width:100%;height:100%}
 #snd{background:#fff3d4;border:2px solid #f3b341;display:grid;place-items:center;padding:7px}
 #snd svg{width:100%;height:100%;pointer-events:none}#snd[aria-pressed="false"] .sound-waves{visibility:hidden}
 #snd[aria-pressed="false"]::after{content:"";position:absolute;left:12%;top:46%;width:76%;height:12%;border-radius:8px;background:#de4c23;box-shadow:0 0 0 2px #fff3d4;transform:rotate(-44deg)}
-#startVehicles .start-vehicle.vehicle-art{top:0;bottom:auto;right:auto;left:var(--lane);width:clamp(52px,16vw,138px);animation:vehicle-rain var(--duration) linear infinite;animation-delay:var(--delay);mix-blend-mode:normal}
-@keyframes vehicle-rain{from{transform:translate(-50%,-105%)}to{transform:translate(-50%,calc(100dvh + 2px))}}
-#st:not(.on) .start-vehicle{animation-play-state:paused}
-@media(prefers-reduced-motion:reduce){#startVehicles .start-vehicle.vehicle-art{animation:none;top:var(--still);transform:translateX(-50%)}}
 #deliveryGoal{top:calc(108px + env(safe-area-inset-top));width:56px;height:58px;padding:5px;display:grid;place-items:center;background:linear-gradient(#fff5bd,#ffd05a);border-color:#f3aa37;z-index:4}
 #deliveryGoal svg{width:40px;height:40px;pointer-events:none}#taskBadge{position:absolute;bottom:-6px;right:-6px;min-width:23px;padding:1px 4px;border-radius:10px;background:#173d34;color:#fff;border:2px solid #fff5cd;font-size:11px;text-align:center}
 #taskCard{position:absolute;left:50%;top:calc(177px + env(safe-area-inset-top));width:min(440px,calc(100% - 34px));transform:translateX(-50%);z-index:5;padding:13px 18px 16px;border:3px solid #eaa938;border-radius:22px;background:linear-gradient(#fff8df,#ffedb7);box-shadow:0 6px 0 #a2642266;color:#203a34;text-align:center;pointer-events:none}
@@ -100,11 +85,35 @@ body{--task-row:calc(100px + env(safe-area-inset-top));--task-icon-size:clamp(43
 #taskStars{font-size:12px;line-height:1;letter-spacing:2px}
 #taskTitle{font-size:clamp(13px,3.7vw,21px);line-height:1.08}
 #taskCommand{margin:1px 0 0;font-size:clamp(11px,3.15vw,15px);line-height:1.12}
+#st{z-index:20;background:#223c56;overflow:hidden}
+#st::before{content:"";position:absolute;inset:-22px;background:url('./ui/opening.webp') center/cover no-repeat;filter:blur(19px) brightness(.58);z-index:-1}
+#openingFrame{position:relative;width:min(100vw,55.81dvh);aspect-ratio:1143/2048;overflow:hidden}
+#openingArt{display:block;width:100%;height:100%;object-fit:contain}
+#play{position:absolute;left:25%;top:74.5%;width:50%;height:12%;min-width:0;min-height:0;padding:0;margin:0;border:0;box-shadow:none;background:transparent;color:transparent;border-radius:20%}
+#play:disabled{visibility:hidden}#play:focus-visible{outline:4px solid #fff}
+#openingFrame.art-unavailable #play{color:#133f65;background:#ffce33}
+#gameLoader{box-sizing:border-box;position:absolute;left:21%;top:74%;width:58%;min-height:12.5%;padding:clamp(5px,1.5dvh,16px);display:grid;align-content:center;gap:7px;border:clamp(2px,.6dvh,5px) solid #ffe68b;border-radius:clamp(12px,3vh,34px);background:linear-gradient(#183957,#102740);box-shadow:0 5px 18px #0c223d99;color:#fff3ba;text-align:center;font-size:clamp(10px,2dvh,20px);font-weight:900}
+#gameLoader[hidden],#retryLoad[hidden]{display:none}
+#loadProgress{width:100%;height:clamp(8px,1.7dvh,17px);overflow:hidden;border:0;border-radius:999px;background:#334968;appearance:none}
+#loadProgress::-webkit-progress-bar{background:#334968;border-radius:999px}#loadProgress::-webkit-progress-value{background:linear-gradient(#ffed71,#ffac24);border-radius:999px;transition:width .22s ease}
+#loadProgress::-moz-progress-bar{background:#ffc23e;border-radius:999px}#retryLoad{justify-self:center;border:0;border-radius:9px;padding:4px 9px;background:#ffce33;color:#142c4b;font:inherit}
 </style></head><body>
 <div id="bar" role="group" aria-label="Araç seçimi"></div><button class="b" id="snd" aria-label="Oyun sesi" aria-pressed="true"><svg viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="speakerGold" x2="0" y2="100%"><stop stop-color="#fff59a"/><stop offset=".55" stop-color="#ffcd36"/><stop offset="1" stop-color="#f38318"/></linearGradient></defs><path d="M5 18h9l12-9a2 2 0 0 1 3 2v26a2 2 0 0 1-3 2l-12-9H5a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2Z" fill="url(#speakerGold)" stroke="#a65218" stroke-width="2.5"/><path d="M7 21h7l11-8" fill="none" stroke="#fff8bd" stroke-width="2" stroke-linecap="round"/><path class="sound-waves" d="M34 17q7 7 0 14m5-20q12 13 0 26" fill="none" stroke="#cb681b" stroke-width="3.2" stroke-linecap="round"/></svg></button><button id="deliveryGoal" type="button" aria-label="Görevi göster ve tekrar dinle"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="8" y="7" width="32" height="37" rx="6" fill="#ec9723" stroke="#834114" stroke-width="2"/><rect x="12" y="11" width="24" height="28" rx="3" fill="#fff2b9"/><rect x="17" y="4" width="14" height="10" rx="4" fill="#ffd74a" stroke="#9f5b19" stroke-width="2"/><path d="m16 23 3 3 5-6m-8 13 3 3 5-6m4-6h5m-5 10h5" fill="none" stroke="#287155" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="taskBadge"></span></button><section id="taskCard" aria-live="polite" hidden><div id="taskStars"></div><strong id="taskTitle"></strong><p id="taskCommand"></p></section><div id="taskArrow" aria-hidden="true" hidden></div><div id="towHint" role="status"></div><div id="acts" role="group" aria-label="Araç işlevleri"></div><button class="b" id="hn" aria-label="Korna"></button>
-<div class="ov on" id="st"><div id="startVehicles" aria-hidden="true"></div><button id="play">Oyna</button></div>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<div class="ov on" id="st">
+  <div id="openingFrame">
+    <img id="openingArt" src="./ui/opening.webp" alt="Yardımcı Arabalar">
+    <button id="play" type="button" disabled aria-label="Oyna"><span>Oyna</span></button>
+    <div id="gameLoader" role="status">
+      <div id="loadLabel">Oyun yükleniyor…</div>
+      <progress id="loadProgress" max="8" value="0" aria-label="Oyun yükleme ilerlemesi"></progress>
+      <button id="retryLoad" type="button" hidden>Tekrar dene</button>
+    </div>
+  </div>
+</div>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
+window.addEventListener("DOMContentLoaded",()=>{
+try {
 const R_=Math.PI/2;
 // Model coordinates: x forward, y up, z across. Every tube is built from its actual end points.
 const B=(x,y,z,a,b,c,col)=>['b',[a,b,c],[x,y,z],col];
@@ -231,7 +240,7 @@ V.push({n:'Teleskobik vinç',c:crane,env:'road',z:1.75,
  P('Ön aks takımı',...[2.45,1.25].map(x=>axle(x,.58,.96,.43).s)),P('Arka aks takımı',...[-1.25,-2.45].map(x=>axle(x,.58,.96,.43).s))]});
 
 // Five new assembly vehicles, with attached structural supports and distinct silhouettes.
-const rv='#e8dfc8', dozer='#e9b52b', roll='#f0bd31', fork='#ec8b29';
+const rv='#e8dfc8', dozer='#e9b52b', fork='#ec8b29';
 V.push({n:'Karavan',c:'#4e9d9b',env:'road',z:1.28,
  st:[...chassis(5.7),B(-.4,1.02,0,4.65,.32,1.82,rv)],parts:()=>[
  P('Sürücü kabini',cab(1.95,1.82,1.64,1.64,1.83,rv),B(2.76,1.22,0,.12,.28,1.62,dark),...lamps(2.83,1.28,.65)),
@@ -242,10 +251,6 @@ const dozerBase=col=>[B(0,.83,0,3.24,.50,1.65,dark),B(-.13,1.16,0,3.15,.37,1.72,
 const dozerCab=col=>P('Operatör kabini',cab(-.73,2.05,1.45,1.55,1.49,col),B(-.73,2.87,0,1.59,.13,1.63,col),B(-.73,1.27,0,1.53,.14,1.60,dark));
 const dozerEngine=col=>P('Motor kaputu',B(.91,1.68,0,1.65,.88,1.42,col),B(1.75,1.69,0,.065,.64,1.19,dark),...Array.from({length:7},(_,i)=>B(1.79,1.44+i*.075,0,.03,.028,1.10,silver)),C('y',.55,2.37,.40,.075,.65,dark),...lamps(1.79,2.02,.49));
 V.push({n:'Bulldozer',c:dozer,env:'road',z:1.28,st:dozerBase(dozer),parts:()=>[dozerCab(dozer),dozerEngine(dozer),dozerTrack(-1),dozerTrack(1),P('İtme bıçağı ve hidrolikler',pair(t=>[rectBeam([-.60,.94,t*1.10],[2.38,.76,t*1.10],.21,.23,dozer),beam([1.02,1.91,t*.60],[2.43,1.00,t*.83],.11,silver),beam([1.02,1.91,t*.60],[1.68,1.48,t*.72],.16,dark)]),B(2.51,.88,0,.23,1.34,2.78,dozer),B(2.64,.23,0,.32,.19,2.85,silver),B(2.40,1.53,0,.30,.15,2.80,dozer),pair(t=>B(2.47,.87,t*1.35,.40,1.23,.12,dozer)))]});
-V.push({n:'Asfalt silindiri',c:roll,env:'road',z:1.2,st:[B(-.55,1.04,0,2.95,.44,1.49,roll),B(1.16,.94,0,1.30,.32,1.45,roll),C('y',.37,.94,0,.33,.32,dark)],parts:()=>[
- P('Motor gövdesi',B(-1.16,1.56,0,1.54,.78,1.47,roll),B(-1.95,1.56,0,.07,.55,1.24,dark),...Array.from({length:6},(_,i)=>B(-2,1.33+i*.085,0,.025,.03,1.15,silver)),C('y',-.94,2.16,.35,.07,.64,dark)),
- P('Operatör kabini',cab(.06,2.02,1.27,1.48,1.49,roll),B(.06,2.80,0,1.39,.12,1.61,roll)),axle(-1.29,.68,.89,.47),
- P('Çelik silindir ve çatal',C('z',1.87,.69,0,.69,1.67,silver),pair(t=>[C('z',1.87,.69,t*.87,.28,.11,dark),rectBeam([.74,1.02,t*.82],[1.87,.69,t*.92],.23,.22,roll),B(1.87,.69,t*.94,.35,.32,.12,roll)]),B(1.10,1.05,0,.25,.23,1.8,roll))]});
 V.push({n:'Forklift',c:fork,env:'road',z:1.25,st:[B(-.19,.69,0,2.64,.42,1.38,dark),Q([[-1.62,1.14,.39,.67],[-1.38,1.22,.51,.75],[-.55,1.22,.51,.75],[-.42,1.10,.37,.68]],fork)],parts:()=>[
  P('Kabin ve koruyucu tavan',B(-.12,.98,0,1.05,.19,1.26,dark),pair(t=>[rectBeam([-.65,1.01,t*.57],[-.65,2.76,t*.57],.13,.13,dark),rectBeam([.52,1.01,t*.57],[.52,2.76,t*.57],.13,.13,dark)]),B(-.07,2.79,0,1.46,.14,1.43,dark),B(-.31,1.27,0,.52,.17,.48,dark),B(-.56,1.51,0,.14,.49,.48,dark),B(.35,1.36,0,.26,.32,.62,fork)),
  P('Kaldırma direği',pair(t=>[B(.99,1.69,t*.45,.18,2.58,.19,dark),B(1.16,1.69,t*.31,.12,2.39,.12,silver)]),B(1.02,2.95,0,.25,.16,1.06,dark),B(1.02,.44,0,.25,.18,1.06,dark),C('y',1.03,1.65,0,.11,2.19,silver),B(.72,.79,0,.58,.28,.88,fork)),
@@ -290,7 +295,7 @@ function assemblies(d){return d.parts().map(pt=>{const g=grp(pt.s);const box=new
 
 function rbox(w,h,d){const mn=Math.min(w,h,d);if(mn<.07)return new THREE.BoxGeometry(w,h,d);const r=Math.min(.08,mn*.26),g=new THREE.BoxGeometry(w,h,d,3,3,3),p=g.attributes.position,v=new THREE.Vector3(),c=new THREE.Vector3(),hx=w/2-r,hy=h/2-r,hz=d/2-r;
 for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i);c.set(Math.max(-hx,Math.min(hx,v.x)),Math.max(-hy,Math.min(hy,v.y)),Math.max(-hz,Math.min(hz,v.z)));const n=v.clone().sub(c);if(n.lengthSq()>1e-9){n.normalize().multiplyScalar(r);v.copy(c).add(n);p.setXYZ(i,v.x,v.y,v.z)}}g.computeVertexNormals();return g}
-const NAMES=['Kamyon','Kepçe','Pençeli','Asfalt silindiri','Forklift','Çekici'];
+const NAMES=['Kamyon','Kepçe','Pençeli','Forklift','Çekici'];
 const VB=NAMES.map(n=>V.find(d=>d.n==n&&!d.variant));
 function recolor(o,c){const old=o.userData.cur,nw=new THREE.Color(c).getHex();o.traverse(m=>{if(m.isMesh&&m.material.color.getHex()===old)m.material.color.setHex(nw)});o.userData.cur=nw}
 const RG={'Kamyon':[['Damper',[-2.4,1,0],'dmp']],'Kepçe':[['Bom',[.38,1.42,0],'arm'],['Uç kol',[3.25,3.32,0],'stick','arm'],['Kova',[3.02,1.38,0],'bkt','stick']],'Vinç':[['Teleskop',[-1,1.7,0],'boom']],'Pençeli':[['Bom ve',[.3,1.6,0],'arm'],['Pençe',[3.6,1.4,0],'bkt','arm']],'Teleskobik vinç':[['Teleskop',[-1,1.4,0],'boom']],'Bulldozer':[['İtme',[.2,.6,0],'blade']],'Forklift':[['Yük çatalları',null,'fork']],'Çekici':[['Çekici platformu',[-2.4,1,0],'plat']]};
@@ -336,7 +341,6 @@ function groundH(x,z,heights=GH){const u=Math.max(0,Math.min(GN-1.001,x-GO)),v=M
 function cells(x,z,r,fn){const i0=Math.max(0,Math.ceil(x-r-GO)),i1=Math.min(GN-1,Math.floor(x+r-GO)),j0=Math.max(0,Math.ceil(z-r-GO)),j1=Math.min(GN-1,Math.floor(z+r-GO));for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const d=Math.hypot(GO+i-x,GO+j-z);if(d<r)fn(gi(i,j),1-d/r,i,j)}}
 function sandPut(x,z,r,amt){if(amt<=0)return;let W=0;cells(x,z,r,(k,w)=>W+=w);if(!W)return;cells(x,z,r,(k,w,i,j)=>{GH[k]=Math.min(12,GH[k]+amt*w/W);mark(i,j)})}
 function sandTake(x,z,r,amt,fl){if(amt<=0)return 0;let got=0;cells(x,z,r,(k,w,i,j)=>{const t=Math.min(.25*w+.02,GH[k]-fl,amt-got);if(t>0){GH[k]-=t;got+=t;mark(i,j)}});return got}
-function sandFlat(x,z,r,rt){cells(x,z,r,(k,w,i,j)=>{if(Math.abs(GH[k])>.01){GH[k]-=GH[k]*Math.min(1,rt*w);mark(i,j)}})}
 function updChunk(c){
   const {pos,nor,ci,cj}=c;
   for(let b=0;b<=CH;b++)for(let a=0;a<=CH;a++){
@@ -467,7 +471,7 @@ buildSiteEdge();
 let ac,on=true;
 const vehicleNameFiles={
   'Kamyon':'kamyon','Kepçe':'kepce','Pençeli':'penceli',
-  'Asfalt silindiri':'silindir','Forklift':'forklift','Çekici':'cekici'
+  'Forklift':'forklift','Çekici':'cekici'
 };
 const vehicleVoice=new Audio(),taskVoice=new Audio();
 function speakVehicleName(name){
@@ -479,7 +483,7 @@ function speakVehicleName(name){
 }
 const engineSounds={
   Kamyon:'truck',Kepçe:'excavator',Pençeli:'excavator',
-  'Asfalt silindiri':'excavator',Forklift:'forklift',Çekici:'truck'
+  Forklift:'forklift',Çekici:'truck'
 };
 let effects=null;
 function engine(){
@@ -628,7 +632,7 @@ let ci=0,me,cur,px=0,pz=0,y=0,tilt=0,hd=0,sp=0,touch=null,susp=0,fr=0;const cloc
 const cargo=[];
 const rearLampMounts={
   Kamyon:[-2.59,.76,.64],Kepçe:[-1.83,1.27,.68],Pençeli:[-1.90,1.56,.60],
-  'Asfalt silindiri':[-2.06,1.07,.58],Forklift:[-1.66,1.17,.53],Çekici:[-2.59,.76,.64]
+  Forklift:[-1.66,1.17,.53],Çekici:[-2.59,.76,.64]
 };
 function addReverseLights(model,name){
   const [rear,height,offset]=rearLampMounts[name];
@@ -643,9 +647,9 @@ function addReverseLights(model,name){
   }
   return lens;
 }
-const fleet=VB.map((d,i)=>{const g=makeVeh(d),reverseLights=addReverseLights(g,d.n);g.rotation.order='YXZ';const x=[-18,-12,-6,6,12,18][i],z=12,hd=Math.PI,y=groundH(x,z);g.position.set(x,y,z);g.rotation.y=hd;scene.add(g);return{d,g,reverseLights,x,z,hd,y,tilt:0,susp:0,sp:0,load:0,cargo:[],hold:null,tow:null,towedBy:null,r:1.2+.6*(d.z||1)}});
+const fleet=VB.map((d,i)=>{const g=makeVeh(d),reverseLights=addReverseLights(g,d.n);g.rotation.order='YXZ';const x=[-16,-10,-4,5,12][i],z=12,hd=Math.PI,y=groundH(x,z);g.position.set(x,y,z);g.rotation.y=hd;scene.add(g);return{d,g,reverseLights,x,z,hd,y,tilt:0,susp:0,sp:0,load:0,cargo:[],hold:null,tow:null,towedBy:null,r:1.2+.6*(d.z||1)}});
 const TI=VB.findIndex(d=>d.n=='Kamyon'),trk=fleet[TI],TCAP=240,CB=32,bucketTip=new THREE.Vector3();
-const BT={'Kamyon':['tip'],'Kepçe':['dig','dump'],'Pençeli':['aup','adn','claw'],'Forklift':['fup','fdn'],'Çekici':['plat','tow'],'Asfalt silindiri':['roll']};
+const BT={'Kamyon':['tip'],'Kepçe':['dig','dump'],'Pençeli':['aup','adn','claw'],'Forklift':['fup','fdn'],'Çekici':['plat','tow']};
 const up='<path fill="#16834b" d="M52 5l11 13h-7v18h-8V18h-7z"/>';
 const down='<path fill="#1968ba" d="M48 10h8v18h7L52 42 41 28h7z"/>';
 const scoop='<path fill="#ffca42" d="M8 24l16 5 13-10 2 16-8 9H18L8 34z"/>';
@@ -673,8 +677,7 @@ function actionIcon(id){
 }
 const TG={tip:['dmp',.95],plat:['plat',.5]},HOLD={fup:1,fdn:1,aup:1,adn:1};
 function act(id){const st=me.userData.st,P=st.pv,F=st.flag,v=fleet[ci];
-if(id==='roll')F.rollPaused=!F.rollPaused;
-else if(TG[id]){const q=P[TG[id][0]];if(q)q.tgt=q.tgt?0:TG[id][1]}
+if(TG[id]){const q=P[TG[id][0]];if(q)q.tgt=q.tgt?0:TG[id][1]}
 else if(id=='dig'){if(!st.ld&&st.carry<CB-.5)st.ld={m:'dig',t:0}}
 else if(id=='dump'){if(!st.ld&&st.carry>0)st.ld={m:'dump',t:0}}
 else if(id==='claw'&&P.bkt){
@@ -688,9 +691,9 @@ else if(id==='claw'&&P.bkt){
 else if(id=='tow')towToggle(v)}
 const actionTiles={
   tip:[0,'Damperi Kaldır',1,'Damperi İndir'],dig:[2,'Kaz'],dump:[3,'Boşalt'],
-  claw:[4,'Tut',5,'Bırak'],roll:[6,'Sıkıştır',7,'Durdur'],
-  fup:[8,'Çatalları Kaldır'],fdn:[9,'Çatalları İndir'],
-  tow:[10,'Arabayı Bağla',11,'Arabayı Ayır']
+  claw:[4,'Tut',5,'Bırak'],
+  fup:[6,'Çatalları Kaldır'],fdn:[7,'Çatalları İndir'],
+  tow:[8,'Arabayı Bağla',9,'Arabayı Ayır']
 };
 function refresh(){
   const st=me.userData.st,pivots=st.pv,vehicle=fleet[ci];
@@ -698,7 +701,7 @@ function refresh(){
     const id=button.dataset.id, toggle=TG[id];
     const active=toggle?Boolean(pivots[toggle[0]]?.tgt):
       id==='claw'?Boolean(vehicle.hold):id==='tow'?Boolean(vehicle.tow):
-      id==='roll'?!st.flag.rollPaused:Boolean(st.flag[id]);
+      Boolean(st.flag[id]);
     button.classList.toggle('on',active);
     const tile=actionTiles[id];
     const variant=active&&tile?.length===4?2:0;
@@ -832,7 +835,6 @@ const towVehicle=()=>fleet.find(v=>v.d.n==='Çekici');
 const inside=p=>p&&inDelivery(p.x,p.z);
 const atSite=item=>item?.s==='ground'&&inside(item.g.position);
 const carrying=(vehicle)=>taskItem&&vehicle()?.hold===taskItem;
-const rollerTarget=new THREE.Vector3(-30,0,0);
 const tasks=[
   {name:'Kum teslimatı',steps:[
     ['Kepçeyle kumu kaz.',()=>null,()=>fleet.find(v=>v.d.n==='Kepçe').g.userData.st.carry>=3],
@@ -859,11 +861,6 @@ const tasks=[
     ['Kütüğü yeşil alana götür.',deliveryTarget,()=>inside(taskItem?.g.position)],
     ['Kütüğü yere bırak.',deliveryTarget,()=>atSite(taskItem)]
   ]},
-  {name:'Yol düzeltme',steps:[
-    ['Silindiri okla gösterilen çakıla götür.',()=>rollerTarget,()=>rollerNear(5)],
-    ['Silindirle çakılı düzleştir.',()=>rollerTarget,()=>rollingTime>=1.4],
-    ['Silindiri yeşil alana park et.',deliveryTarget,()=>inside(fleet.find(v=>v.d.n==='Asfalt silindiri').g.position)]
-  ]},
   {name:'Araç kurtarma',steps:[
     ['Çekiciyi işaretli araca bağla.',()=>towTarget?.g.position,()=>towTarget&&towVehicle().tow===towTarget],
     ['Bağladığın aracı yeşil alana çek.',deliveryTarget,()=>towVehicle().tow===towTarget&&inside(towTarget?.g.position)],
@@ -887,16 +884,13 @@ const recordedCommands={
   "Pençeyle işaretli kütüğü tut.": "komut-13",
   "Kütüğü yeşil alana götür.": "komut-14",
   "Kütüğü yere bırak.": "komut-15",
-  "Silindiri okla gösterilen çakıla götür.": "komut-16",
-  "Silindirle çakılı düzleştir.": "komut-17",
-  "Silindiri yeşil alana park et.": "komut-18",
   "Çekiciyi işaretli araca bağla.": "komut-19",
   "Bağladığın aracı yeşil alana çek.": "komut-20",
   "Yeşil alanda kancayı ayır.": "komut-21"
 };
 const praise=['Aferin!','Bravo!','Başardın!','Tebrikler!'];
 let deliveries=0,lastDelivery=-Infinity,taskIndex=0,taskStep=0,taskItem=null,towTarget=null;
-let sandDelivered=0,rollingTime=0,taskOrder=[];
+let sandDelivered=0,taskOrder=[];
 const taskPoint=new THREE.Vector3();
 function speakTask(text){
   if(!on)return;
@@ -931,7 +925,6 @@ function prepareTask(){
   const task=tasks[taskIndex];
   taskItem=null;
   towTarget=fleet.filter(v=>v.d.n!=='Çekici'&&!inside(v.g.position)).sort((a,b)=>Math.hypot(a.x-px,a.z-pz)-Math.hypot(b.x-px,b.z-pz))[0]??fleet[0];
-  rollingTime=0;
   let best=Infinity,fallback=null;
   if(task.type)for(const item of cargo){
     if((item.kind!==task.type&&item.sub!==task.type)||item.s!=='ground')continue;
@@ -1017,14 +1010,9 @@ function nextTask(){
   taskIndex=taskOrder.shift();
   taskStep=0;prepareTask();updateDeliveryGoal();announceTask();
 }
-function rollerNear(radius){
-  const roller=fleet.find(v=>v.d.n==='Asfalt silindiri');
-  return Math.hypot(roller.x-rollerTarget.x,roller.z-rollerTarget.z)<radius;
-}
 function progressTask(dt){
   if($('st').classList.contains('on'))return;
   if(taskStep===3){if(time-lastDelivery>=2.6)nextTask();return}
-  if(taskIndex===5&&taskStep===1&&cur.n==='Asfalt silindiri'&&rollerNear(5)&&sp>.5&&!me.userData.st.flag.rollPaused)rollingTime+=dt;
   const step=tasks[taskIndex].steps[taskStep];
   if(step[2]())advanceTask();
 }
@@ -1285,7 +1273,7 @@ if(n==='Pençeli'){
 if(n==='Kepçe'&&st.ld)stepExcavator(v,dt);
 if(st.cm){st.cm.visible=st.carry>.5;st.cm.scale.set(.30,.08+.27*Math.sqrt(st.carry/CB),.39)}
 if(n=='Bulldozer'&&P.blade&&P.blade.tgt<.1&&v.sp>1){const rx=Math.cos(v.hd),rz=-Math.sin(v.hd);for(let l=-1.2;l<=1.21;l+=1.2){const x0=v.x+fx*3+rx*l,z0=v.z+fz*3+rz*l,hh=Math.max(0,groundH(x0,z0)),got=sandTake(x0,z0,1.4,Math.min(2,v.sp*dt*hh*1.4),0);if(got>0){sandPut(x0+fx*1.8,z0+fz*1.8,1.4,got);if(fr%2==0)dust(x0,.4,z0,1,.8)}}}
-if(n==='Asfalt silindiri'&&!F.rollPaused&&v.sp>.5){[-1.5,0,1.5].forEach(o=>sandFlat(v.x+fx*o,v.z+fz*o,2,dt*3))}}
+}
 const truckPourPoint=new THREE.Vector3();
 function trkStep(dt){const st=trk.g.userData.st,q=st.pv.dmp;
 if(q&&q.ang>.59&&trk.load>0){
@@ -1365,7 +1353,7 @@ function buildVehiclePicker(){
     const button=document.createElement('button'),label=document.createElement('small');
     const icon=document.createElement('span');
     button.type='button';button.className='v';
-    label.textContent=vehicle.n==='Asfalt silindiri'?'Silindir':vehicle.n;
+    label.textContent=vehicle.n;
     button.setAttribute('aria-label',label.textContent);
     icon.className='vehicle-art';icon.setAttribute('aria-hidden','true');
     icon.style.backgroundPositionX=(100*index/(VB.length-1))+'%';
@@ -1379,28 +1367,6 @@ function buildVehiclePicker(){
   });
 }
 buildVehiclePicker();
-function buildVehicleRain(){
-  for(let i=0;i<12;i++){
-    const icon=document.createElement('span');
-    icon.className='vehicle-art start-vehicle';
-    let previous=-1;
-    const randomize=()=>{
-      let next=Math.floor(Math.random()*(VB.length-(previous>=0?1:0)));
-      if(next>=previous&&previous>=0)next++;
-      previous=next;
-      icon.style.backgroundPositionX=(100*next/(VB.length-1))+'%';
-      icon.style.setProperty('--lane',(9+Math.random()*82)+'%');
-    };
-    const duration=6+Math.random()*6;
-    icon.style.setProperty('--duration',duration+'s');
-    icon.style.setProperty('--delay',(-Math.random()*duration)+'s');
-    icon.style.setProperty('--still',(8+Math.random()*74)+'%');
-    randomize();
-    icon.addEventListener('animationiteration',randomize);
-    $('startVehicles').append(icon);
-  }
-}
-buildVehicleRain();
 $('play').onclick=()=>{const Audio=window.AudioContext||window.webkitAudioContext;if(Audio){ac=new Audio();engine()}$('st').classList.remove('on');prepareTask();updateDeliveryGoal();announceTask()};
 $('hn').onclick=horn;
 $('snd').onclick=()=>{on=!on;if(effects)effects.master.gain.setTargetAtTime(on?1:0,ac.currentTime,.02);$('snd').setAttribute('aria-pressed',String(on));if(!on){collapseTaskCard(cardVersion);taskVoice.pause();vehicleVoice.pause();effects?.horn?.source.stop();if(effects)effects.horn=null;window.speechSynthesis?.cancel()}};
@@ -1462,5 +1428,38 @@ fleet.forEach(v=>{stepSt(v.g,dt);vehStep(v,dt)});cargoStep(dt);trkStep(dt);relax
 let n=0;for(const q of dirty){if(n++<14){updChunk(chunks[q]);dirty.delete(q)}}
 const cd=13+3*k,dp=new THREE.Vector3(px,12+3*k+y*.8,pz+cd);cam.position.lerp(dp,Math.min(1,dt*6));const ex=cam.position.clone().sub(dp);if(ex.length()>3)cam.position.copy(dp).add(ex.setLength(3));cam.lookAt(px,y*.8,pz);sun.position.set(px+30,60,pz+20);sun.target.position.set(px,0,pz);cam.updateMatrixWorld();progressTask(dt);drawTaskArrow();R.render(scene,cam)}
 tick();
-
+const loadingProgress=$('loadProgress'),loader=$('gameLoader');
+loadingProgress.value=1;
+const loadImage=source=>new Promise((resolve,reject)=>{
+  const img=new Image();
+  img.onload=resolve;img.onerror=reject;img.src=source;
+});
+const opening=$('openingArt');
+const loadingJobs=[
+  opening.decode().catch(()=>{$('openingFrame').classList.add('art-unavailable')}),
+  ...['vehicle-icons.webp','action-icons.webp','ui/task-arrow.png','ui/horn.png'].map(loadImage),
+  ...['audio/tasks/komut-01.mp3','audio/effects/excavator.mp3?v=3'].map(source=>
+    new Promise((resolve,reject)=>{
+      const controller=new AbortController();
+      const timeout=setTimeout(()=>controller.abort(),9000);
+      fetch(source,{signal:controller.signal}).then(response=>{
+        if(!response.ok)throw Error(source);
+        return response.arrayBuffer();
+      }).then(resolve,reject).finally(()=>clearTimeout(timeout));
+    }))
+];
+Promise.allSettled(loadingJobs.map(job=>job.finally(()=>{
+  loadingProgress.value++;
+  $('loadLabel').textContent='Oyun yükleniyor… '+Math.round(100*loadingProgress.value/loadingProgress.max)+'%';
+}))).then(()=>{
+  loader.hidden=true;
+  $('play').disabled=false;
+});
+} catch (error) {
+  console.error(error);
+  document.getElementById('loadLabel').textContent='Oyun yüklenemedi.';
+  const retry=document.getElementById('retryLoad');
+  retry.hidden=false;retry.onclick=()=>location.reload();
+}
+});
 </script></body></html>
