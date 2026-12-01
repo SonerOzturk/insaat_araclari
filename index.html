@@ -809,7 +809,29 @@ const tasks=[
   ]}
 ];
 // Add a recorded MP3 by mapping its exact instruction to a filename without extension.
-const recordedCommands={};
+const recordedCommands={
+  "Kepçeyle kumu kaz.": "komut-01",
+  "Kumu kamyona yükle.": "komut-02",
+  "Kamyonu yeşil alana sür ve kumu boşalt.": "komut-03",
+  "Forkliftle işaretli tuğla paletini kaldır.": "komut-04",
+  "Tuğlaları yeşil alana götür.": "komut-05",
+  "Tuğla paletini yere indir.": "komut-06",
+  "Forkliftle çimento paletini kamyona yükle.": "komut-07",
+  "Kamyonu yeşil alana sür.": "komut-08",
+  "Damperi kaldır ve çimento paletini boşalt.": "komut-09",
+  "Pençeli ekskavatörle işaretli demir demetini tut.": "komut-10",
+  "Demir demetini yeşil alana götür.": "komut-11",
+  "Demir demetini yere bırak.": "komut-12",
+  "Pençeyle işaretli kütüğü tut.": "komut-13",
+  "Kütüğü yeşil alana götür.": "komut-14",
+  "Kütüğü yere bırak.": "komut-15",
+  "Silindiri okla gösterilen çakıla götür.": "komut-16",
+  "Silindirle çakılı düzleştir.": "komut-17",
+  "Silindiri yeşil alana park et.": "komut-18",
+  "Çekiciyi işaretli araca bağla.": "komut-19",
+  "Bağladığın aracı yeşil alana çek.": "komut-20",
+  "Yeşil alanda kancayı ayır.": "komut-21"
+};
 const praise=['Aferin!','Bravo!','Başardın!','Tebrikler!'];
 let deliveries=0,lastDelivery=-Infinity,taskIndex=0,taskStep=0,taskItem=null,towTarget=null;
 let sandDelivered=0,rollingTime=0,taskOrder=[];
@@ -1228,19 +1250,32 @@ function buildVehiclePicker(){
       speakVehicleName(vehicle.n);
     };
     $('bar').append(button);
-    const startIcon=icon.cloneNode();
-    startIcon.classList.add('start-vehicle');
-    for(let lane=0;lane<2;lane++){
-      const fallingIcon=lane?startIcon.cloneNode():startIcon;
-      fallingIcon.style.setProperty('--lane',(9+index*16.4)+'%');
-      fallingIcon.style.setProperty('--duration',(7+index*.47)+'s');
-      fallingIcon.style.setProperty('--delay',(-.75-index*1.13-lane*(7+index*.47)/2)+'s');
-      fallingIcon.style.setProperty('--still',(18+lane*55+(index%2)*9)+'%');
-      $('startVehicles').append(fallingIcon);
-    }
+
   });
 }
 buildVehiclePicker();
+function buildVehicleRain(){
+  for(let i=0;i<12;i++){
+    const icon=document.createElement('span');
+    icon.className='vehicle-art start-vehicle';
+    let previous=-1;
+    const randomize=()=>{
+      let next=Math.floor(Math.random()*(VB.length-(previous>=0?1:0)));
+      if(next>=previous&&previous>=0)next++;
+      previous=next;
+      icon.style.backgroundPositionX=(100*next/(VB.length-1))+'%';
+      icon.style.setProperty('--lane',(9+Math.random()*82)+'%');
+    };
+    const duration=6+Math.random()*6;
+    icon.style.setProperty('--duration',duration+'s');
+    icon.style.setProperty('--delay',(-Math.random()*duration)+'s');
+    icon.style.setProperty('--still',(8+Math.random()*74)+'%');
+    randomize();
+    icon.addEventListener('animationiteration',randomize);
+    $('startVehicles').append(icon);
+  }
+}
+buildVehicleRain();
 $('play').onclick=()=>{const Audio=window.AudioContext||window.webkitAudioContext;if(Audio){ac=new Audio();engine()}$('st').classList.remove('on');prepareTask();announceTask()};
 $('hn').onclick=horn;
 $('snd').onclick=()=>{on=!on;if(effects)effects.master.gain.setTargetAtTime(on?1:0,ac.currentTime,.02);$('snd').setAttribute('aria-pressed',String(on));if(!on){taskVoice.pause();vehicleVoice.pause();effects?.horn?.source.stop();if(effects)effects.horn=null;window.speechSynthesis?.cancel()}};
